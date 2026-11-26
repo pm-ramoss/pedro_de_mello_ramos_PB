@@ -1,8 +1,10 @@
-# Preparação para IA com LLMs — Conecta Impacto (TP3; implementação parcial no TP4)
+# Preparação para IA com LLMs — Conecta Impacto (TP3; implementada no TP4 e TP5)
 
-> **Atualização TP4:** os casos de uso **resumo** e **sentimento** já foram implementados
-> com modelos locais (ver `Docs/Project/escolha_modelo_llm.md`). **Q&A**, **geração de
-> texto** e **classificação por ODS** seguem planejados para a entrega final.
+> **Atualização TP4:** os casos de uso **resumo** e **sentimento** foram implementados
+> com modelos locais (ver `Docs/Project/escolha_modelo_llm.md`).
+> **Atualização TP5:** **Q&A** virou o **Assistente ESG** com memória conversacional (RAG +
+> Groq; ver `Docs/Project/model_report.md`) e **geração de texto** virou a *leitura executiva*
+> (`POST /insights`). Só a **classificação por ODS** segue planejada.
 
 Este documento descreve **quais dados o projeto já tem**, **como eles poderão alimentar
 LLMs** na próxima etapa e **o que foi preparado no TP3**. Nenhum LLM é chamado nesta

@@ -165,3 +165,89 @@ class StatusModelo(BaseModel):
 class StatusLLM(BaseModel):
     resumo: StatusModelo
     sentimento: StatusModelo
+
+
+# --------------------------------------------------------------------------
+# TP5 — Assistente ESG com memória conversacional (Groq) e leitura executiva
+# --------------------------------------------------------------------------
+class ChatIn(BaseModel):
+    """Corpo do POST /chat. Sem `sessao_id`, a API cria uma sessão nova e devolve o id."""
+
+    model_config = ConfigDict(
+        str_strip_whitespace=True,
+        json_schema_extra={
+            "example": {"sessao_id": None, "mensagem": "Quais projetos de educação existem na base?"}
+        },
+    )
+
+    mensagem: str = Field(min_length=1, max_length=2_000, description="Pergunta do usuário")
+    sessao_id: str | None = Field(
+        default=None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$",
+        description="Id devolvido na primeira resposta; reenvie para manter a memória da conversa",
+    )
+
+
+class FonteChat(BaseModel):
+    id: str = Field(description="Id do documento do corpus citado, ex.: projeto-ab12cd34ef")
+    tipo: str
+    titulo: str
+    link: str = ""
+    score: float = Field(description="Relevância BM25 da recuperação (maior = mais relevante)")
+
+
+class MemoriaChat(BaseModel):
+    trocas_literais: int = Field(description="Trocas pergunta/resposta enviadas literalmente ao modelo")
+    trocas_resumidas: int = Field(description="Trocas antigas condensadas no resumo")
+    max_trocas_literais: int
+    resumo: str = Field(description="Resumo da conversa (vazio até a janela literal estourar)")
+
+
+class UsoTokens(BaseModel):
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+
+
+class ChatOut(BaseModel):
+    sessao_id: str
+    resposta: str
+    modelo: str
+    fontes: list[FonteChat]
+    turno: int = Field(description="Nº de perguntas feitas nesta sessão")
+    memoria: MemoriaChat
+    uso_tokens: UsoTokens
+    tempo_ms: int
+
+
+class MensagemHistorico(BaseModel):
+    papel: Literal["usuario", "assistente"]
+    conteudo: str
+    fontes: list[FonteChat] = []
+
+
+class HistoricoChat(BaseModel):
+    sessao_id: str
+    mensagens: list[MensagemHistorico]
+    memoria: MemoriaChat
+
+
+class StatusChat(BaseModel):
+    provedor: str
+    modelo: str
+    chave_configurada: bool = Field(description="True se GROQ_API_KEY está definida (o valor nunca é exibido)")
+    sessoes_ativas: int
+    max_trocas_literais: int
+
+
+class Achado(BaseModel):
+    id: str
+    titulo: str
+    detalhe: str
+
+
+class InsightsOut(BaseModel):
+    texto: str = Field(description="Leitura executiva redigida pelo LLM sobre os achados calculados")
+    modelo: str
+    achados: list[Achado]
+    uso_tokens: UsoTokens
+    tempo_ms: int

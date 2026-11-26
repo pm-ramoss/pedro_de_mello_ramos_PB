@@ -1,5 +1,5 @@
 """
-API do Conecta Impacto (FastAPI) — TP3.
+API do Conecta Impacto (FastAPI) — TP3, TP4 e TP5.
 
 Expõe os dados do projeto (projetos sociais e notícias ESG/Agenda 2030) para a
 aplicação Streamlit e para qualquer outro cliente HTTP.
@@ -19,11 +19,16 @@ from fastapi import FastAPI, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse
 
 import repositorio as repo
+from chat_service import servico as servico_chat
 from llm_service import ServicoLLMError, servico as servico_llm
 from schemas import (
+    ChatIn,
+    ChatOut,
     DocumentoLLM,
     ErroResposta,
     Estatisticas,
+    HistoricoChat,
+    InsightsOut,
     ListaProjetos,
     Noticia,
     ProcessarTextoIn,
@@ -32,6 +37,7 @@ from schemas import (
     ProjetoOut,
     ResultadoResumo,
     ResultadoSentimento,
+    StatusChat,
     StatusLLM,
 )
 
@@ -40,17 +46,18 @@ TAGS = [
     {"name": "Notícias", "description": "Notícias sobre ESG / Agenda 2030 coletadas por scraping."},
     {"name": "Análises", "description": "Estatísticas agregadas e corpus preparado para LLMs."},
     {"name": "LLM local", "description": "Resumo e análise de sentimento com modelos HuggingFace executados localmente."},
+    {"name": "Assistente ESG", "description": "Chat com memória conversacional sobre os dados coletados (LLM via Groq)."},
     {"name": "Sistema", "description": "Verificação de saúde da API."},
 ]
 
 app = FastAPI(
     title="Conecta Impacto — API",
-    version="0.4.0",
+    version="0.5.0",
     summary="Dados de projetos sociais e notícias ESG/Agenda 2030.",
     description=(
         "API do projeto **Conecta Impacto** (TP3). Permite consultar projetos sociais "
         "(`GET /projetos`), cadastrar novos (`POST /projetos`), listar notícias, obter "
-        "estatísticas e processar textos com um LLM local (`POST /processar_texto`)."
+        "estatísticas, processar textos com um LLM local (`POST /processar_texto`) e conversar com o Assistente ESG, que mantém memória entre as mensagens (`POST /chat`)."
     ),
     openapi_tags=TAGS,
 )
@@ -207,3 +214,75 @@ def processar_texto(requisicao: ProcessarTextoIn) -> dict:
         "tempo_ms": bruto["tempo_ms"],
         "resultado": resultado,
     }
+
+
+# --------------------------------------------------------------------------
+# Assistente ESG com memória conversacional (TP5)
+# --------------------------------------------------------------------------
+ERROS_CHAT = {
+    404: {"model": ErroResposta, "description": "Sessão inexistente (só em GET/DELETE do histórico)"},
+    422: {"model": ErroResposta, "description": "Mensagem vazia/longa demais ou id de sessão inválido"},
+    429: {"model": ErroResposta, "description": "Limite de requisições da Groq atingido"},
+    502: {"model": ErroResposta, "description": "Groq respondeu com erro ou formato inesperado"},
+    503: {"model": ErroResposta, "description": "GROQ_API_KEY ausente ou recusada"},
+    504: {"model": ErroResposta, "description": "Groq excedeu o tempo limite"},
+}
+
+
+@app.get("/chat/status", response_model=StatusChat, tags=["Assistente ESG"], summary="Configuração do chat")
+def status_chat() -> dict:
+    """Modelo em uso e se a chave da Groq está configurada (o valor da chave nunca é devolvido)."""
+    return servico_chat.status()
+
+
+@app.post(
+    "/chat",
+    response_model=ChatOut,
+    tags=["Assistente ESG"],
+    summary="Envia uma mensagem ao Assistente ESG (com memória por sessão)",
+    responses=ERROS_CHAT,
+)
+def conversar(requisicao: ChatIn) -> dict:
+    """
+    Recupera os documentos mais relevantes dos dados coletados (BM25), monta o prompt com
+    indicadores, resumo da memória e últimas trocas, e consulta o LLM na Groq.
+
+    Reenvie o `sessao_id` devolvido para manter a memória. Se a chamada ao LLM falhar, a
+    memória da sessão **não** é alterada.
+    """
+    return servico_chat.responder(requisicao.mensagem, requisicao.sessao_id)
+
+
+@app.get(
+    "/chat/{sessao_id}/historico",
+    response_model=HistoricoChat,
+    tags=["Assistente ESG"],
+    summary="Histórico e estado da memória de uma sessão",
+    responses={404: ERROS_CHAT[404], 422: ERROS_CHAT[422]},
+)
+def historico_chat(sessao_id: Annotated[str, Path(description="Id devolvido por POST /chat")]) -> dict:
+    return servico_chat.historico(sessao_id)
+
+
+@app.delete(
+    "/chat/{sessao_id}",
+    status_code=204,
+    tags=["Assistente ESG"],
+    summary="Apaga a memória de uma sessão",
+    responses={404: {"description": "Sessão inexistente"}},
+)
+def limpar_chat(sessao_id: Annotated[str, Path(description="Id da sessão a esquecer")]) -> None:
+    if not servico_chat.limpar(sessao_id):
+        raise HTTPException(status_code=404, detail=f"Sessão {sessao_id!r} não encontrada.")
+
+
+@app.post(
+    "/insights",
+    response_model=InsightsOut,
+    tags=["Assistente ESG"],
+    summary="Leitura executiva dos indicadores redigida pelo LLM",
+    responses=ERROS_CHAT,
+)
+def gerar_insights() -> dict:
+    """Calcula os achados em Python (`insights.py`) e pede ao LLM que os transforme em recomendações."""
+    return servico_chat.gerar_insights()

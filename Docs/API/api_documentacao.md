@@ -1,4 +1,4 @@
-# Documentação da API — Conecta Impacto (TP3 + TP4)
+# Documentação da API — Conecta Impacto (TP3 + TP4 + TP5)
 
 API REST construída com **FastAPI** (`Code/API/main.py`). A documentação interativa
 (Swagger UI) é gerada automaticamente em `http://localhost:8000/docs`; este arquivo
@@ -28,6 +28,11 @@ Arquitetura: `main.py` (rotas) → `schemas.py` (validação/serialização com 
 | GET | `/llm/documentos` | Documentos de texto prontos para LLMs | 200, 422 |
 | **POST** | `/processar_texto` | **(TP4)** Resumo ou sentimento com LLM local | 200, 422, 500, 503, 504 |
 | GET | `/llm/status` | **(TP4)** Estado dos modelos locais | 200 |
+| **POST** | `/chat` | **(TP5)** Mensagem ao Assistente ESG, com memória por sessão | 200, 422, 429, 502, 503, 504 |
+| GET | `/chat/{sessao_id}/historico` | **(TP5)** Histórico e estado da memória | 200, 404, 422 |
+| DELETE | `/chat/{sessao_id}` | **(TP5)** Esquece a sessão | 204, 404 |
+| GET | `/chat/status` | **(TP5)** Modelo e se a chave da Groq está configurada | 200 |
+| **POST** | `/insights` | **(TP5)** Leitura executiva redigida pelo LLM | 200, 429, 502, 503, 504 |
 
 ## GET /projetos — consulta de dados
 
@@ -146,16 +151,71 @@ Escolha do modelo, erros e exemplos completos: `Docs/Project/escolha_modelo_llm.
 Mostra, para `resumo` e `sentimento`, o id do modelo configurado, se já foi carregado em
 memória e o último erro de carga (se houver). Útil para diagnosticar um 503.
 
+## POST /chat — Assistente ESG com memória (TP5)
+
+**Função:** conversar com os dados coletados. A API recupera os documentos mais relevantes
+(BM25), monta o prompt (regras + indicadores + resumo da memória + últimas trocas + contexto),
+chama o LLM na **Groq** e devolve a resposta com as fontes. Requer `GROQ_API_KEY`
+(ver `.env.example`).
+
+| Campo do corpo | Obrigatório | Regras |
+|---|---|---|
+| `mensagem` | sim | 1–2000 caracteres |
+| `sessao_id` | não | `[A-Za-z0-9_-]`, até 64. Omitido → a API cria a sessão e devolve o id; reenvie-o para manter a memória |
+
+```bash
+curl -X POST http://localhost:8000/chat -H "Content-Type: application/json" \
+  -d '{"mensagem":"Quais projetos de educação existem?"}'
+# use o sessao_id devolvido na pergunta seguinte:
+curl -X POST http://localhost:8000/chat -H "Content-Type: application/json" \
+  -d '{"sessao_id":"<id>","mensagem":"E algum deles fica em São Paulo?"}'
+```
+
+Resposta (`ChatOut`): `sessao_id`, `resposta`, `modelo`, `fontes[]` (`id`, `tipo`, `titulo`,
+`link`, `score`), `turno`, `memoria` (`trocas_literais`, `trocas_resumidas`,
+`max_trocas_literais`, `resumo`), `uso_tokens` e `tempo_ms`.
+
+Erros no formato `{"codigo","mensagem","dica"}`:
+
+| HTTP | `codigo` | Quando |
+|---|---|---|
+| 422 | `entrada_invalida` | Mensagem vazia/longa demais ou `sessao_id` inválido |
+| 429 | `limite_taxa_groq` | Limite de requisições do plano da Groq |
+| 502 | `provedor_indisponivel` | Groq respondeu erro (5xx, 400/404 de modelo) ou formato inesperado |
+| 503 | `chave_groq_ausente` / `chave_groq_invalida` | Sem `GROQ_API_KEY` ou chave recusada (401/403) |
+| 504 | `tempo_limite_groq` | Sem resposta dentro de `CONECTA_GROQ_TIMEOUT_S` (30 s) |
+| 404 | `sessao_nao_encontrada` | Só em `GET /chat/{id}/historico` |
+
+Garantias: se a chamada ao LLM falhar, **a memória da sessão não é alterada**; falhas de rede e
+5xx têm uma nova tentativa; a chave nunca aparece em respostas nem em `GET /chat/status`.
+
+## GET /chat/{sessao_id}/historico · DELETE /chat/{sessao_id} · GET /chat/status
+
+- **Histórico:** todas as mensagens da sessão (até 200, inclusive as já resumidas na memória),
+  com as fontes de cada resposta, e o estado atual da memória.
+- **DELETE:** esquece a sessão (204; 404 se não existir).
+- **Status:** `{provedor, modelo, chave_configurada, sessoes_ativas, max_trocas_literais}`.
+
+## POST /insights — leitura executiva (TP5)
+
+Sem corpo. A API calcula os achados em Python (`Code/API/insights.py`: lacunas de ODS, cobertura
+regional, notícias sem projeto, concentração por UF) e pede ao LLM um parágrafo, três
+recomendações e uma ressalva de amostra. Resposta: `texto`, `modelo`, `achados[]`
+(`id`, `titulo`, `detalhe`), `uso_tokens`, `tempo_ms`. Mesmos erros de `/chat` (exceto 404/422).
+
 ## Como o app usa a API
 
 `app_utils.py` consulta `GET /saude`; se a API responder, todas as páginas usam os
 endpoints acima, e a barra lateral mostra "API online". Caso contrário, o app lê os mesmos
 arquivos via `repositorio.py` e exibe "API offline". Cadastros feitos pelo app usam
-`POST /projetos` (ou gravação local equivalente na contingência).
+`POST /projetos` (ou gravação local equivalente na contingência). No TP5, o chat e a
+leitura executiva também funcionam **sem a API**: o app chama o mesmo serviço (`chat_service`)
+dentro do processo do Streamlit; nesse caso a memória vive no processo do app.
 
 ## Limitações
 
 - Sem autenticação nem controle de taxa (uso acadêmico/local).
+- O chat guarda sessões em RAM (até 200, as mais antigas são descartadas) e não limita a taxa por cliente; o limite real é o da Groq.
 - O LLM local atende **uma inferência por vez** (um único worker); requisições simultâneas ficam em fila.
 - Persistência em CSV (sem transações; gravações são serializadas por um *lock* dentro de
   um único processo).

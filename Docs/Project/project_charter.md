@@ -1,6 +1,6 @@
 # Project Charter — Conecta Impacto
 
-*(Revisado no TP4 — seções 4, 8, 9 e 10 atualizadas com a integração de LLM local; seções 2 e 3 revisadas no TP3.)*
+*(Versão final — TP5: nova seção 11 (argumentação dados × IA × engenharia de prompts), seções 2.2, 3, 4, 8, 9 e 10 atualizadas com o Assistente ESG; TP4 integrou LLM local; TP3 reavaliou o problema.)*
 
 ## 1. Nome do projeto
 **Conecta Impacto** — Plataforma de inteligência de dados para conexão entre projetos
@@ -44,6 +44,17 @@ atacá-lo:
 **Meta ajustada:** além de "catalogar ≥ 100 projetos", passa a ser meta que a base possa
 crescer **sem alterar código**, via API ou upload persistente (ver KPIs, seção 4).
 
+### 2.2 Reavaliação do problema à luz dos LLMs (TP5)
+
+O problema de negócio **continua o mesmo**, mas há uma barreira de uso que filtros e
+gráficos não resolvem: doadores e gestores ESG fazem perguntas **abertas e encadeadas**
+("quais projetos de educação existem?", "algum fica em São Paulo?", "qual o ODS dele?") e
+querem **conferir de onde vem cada resposta**. O TP5 ataca isso com um **Assistente ESG**
+que conversa sobre os dados coletados, **lembra** o que já foi perguntado e **cita as fontes**,
+e com uma **leitura executiva** que transforma achados calculados em recomendações. O
+ganho está em reduzir o esforço de explorar a base, não em substituir os dados: o assistente só
+é tão bom quanto o corpus que a coleta alimenta (ver seção 11).
+
 ## 3. Objetivos do projeto
 
 ### Objetivo de negócio
@@ -55,9 +66,10 @@ Construir uma aplicação interativa (Streamlit, multipágina) apoiada em uma **
 (FastAPI)**, que integre dados coletados via Web Scraping (estático e dinâmico) e APIs
 públicas, organizados e classificados por causa/ODS, com uma camada de conteúdo contextual
 (notícias) e um canal persistente para que os próprios usuários complementem a base
-(cadastro/upload via `POST /projetos`). Na próxima etapa (TP4), usar LLMs para classificar,
-resumir e recomendar projetos automaticamente — os dados e os prompts-base já ficam
-preparados no TP3.
+(cadastro/upload via `POST /projetos`). No TP4, LLMs locais passaram a resumir notícias e
+classificar sentimento; no **TP5**, um **Assistente ESG com memória conversacional** (LLM via
+Groq + recuperação sobre os dados coletados) e um **dashboard final** fecham o ciclo
+dado → insight → decisão.
 
 ## 4. Metas e indicadores de sucesso (KPIs)
 
@@ -73,6 +85,10 @@ preparados no TP3.
 | **(novo)** Corpus preparado para LLMs | Documentos texto + metadados | 15 documentos (10 projetos + 5 notícias) em `corpus_llm.jsonl` |
 | **(novo — TP4)** Integração com LLM local | ≥ 1 tarefa de PLN via FastAPI, sem nuvem | 2 tarefas (resumo e sentimento) em `POST /processar_texto`; modelos justificados em `Docs/Project/escolha_modelo_llm.md` |
 | **(novo — TP4)** Robustez da API | Erros HTTP específicos e respostas validadas | 422/500/503/504 padronizados + Response Models; 12 testes automatizados do serviço |
+| **(novo — TP5)** Assistente com memória conversacional | Responder em PT-BR com base nos dados, citando fontes e lembrando perguntas anteriores | `POST /chat` com sessão, memória em duas camadas (6 trocas + resumo) e fontes por resposta; qualidade das respostas com a Groq real **a medir** (`Docs/Project/model_report.md`, seção 5.2) |
+| **(novo — TP5)** Qualidade da recuperação (RAG) | Documento esperado no top-3 em ≥ 90 % das perguntas de teste | Hit@3 = 1,00 em 12 perguntas (conjunto pequeno e escrito pelo autor: indica que o pipeline funciona, não que generaliza) |
+| **(novo — TP5)** Dashboard final | Ciclo de dados + indicadores + achados + chat em uma tela | Página 📈 com 3 abas; achados calculados em Python e leitura executiva com LLM |
+| **(novo — TP5)** Cobertura de testes | Lógica do chat testada sem rede | 34 testes novos sem rede (chat, memória, erros, insights, recuperação) + 6 testes das rotas HTTP, executados quando `fastapi`/`httpx` estão instalados |
 
 > A expansão para ≥ 100 projetos catalogados depende de coleta em escala (scraping
 > agendado) e do uso da API de cadastro por OSCs. O TP3 entrega a infraestrutura para
@@ -163,10 +179,24 @@ solução também instrumentaliza decisões que favorecem o ODS 10.
 - Página **🧠 Análise de Texto** no app (texto livre e sentimento em lote das notícias).
 - Justificativa da escolha dos modelos, custo local e testes: `Docs/Project/escolha_modelo_llm.md`.
 
-### Fora do escopo (previsto para a entrega final)
-- Classificação automática de projetos por ODS e Q&A sobre os projetos com LLM (prompts já preparados no TP3).
-- Avaliação quantitativa dos modelos com dados rotulados.
-- Motor de recomendação/matching doador↔projeto.
+### Concluído no TP5
+- **Assistente ESG com memória conversacional** (`Code/API/chat_service.py`): recuperação BM25
+  sobre o corpus, prompt com regras/indicadores/contexto, LLM **Groq**, memória de duas camadas
+  (últimas trocas + resumo) e fontes citadas por resposta.
+- **Engenharia de prompts versionada** em `Code/Modeling/prompts_chat.py` (papel, ancoragem,
+  citação, anti-injeção, few-shot, baixa temperatura).
+- **API:** `POST /chat`, `GET /chat/{id}/historico`, `DELETE /chat/{id}`, `GET /chat/status` e
+  `POST /insights`, com erros padronizados (422/429/502/503/504).
+- **Insights** calculados em Python (`insights.py`: lacunas de ODS, cobertura regional,
+  descompasso notícias × projetos) e redigidos pelo LLM.
+- **Dashboard Final** (📈): ciclo de dados, indicadores e achados, e o chat, na mesma página.
+- **Artefatos TDSP completos:** Charter e Data Summary Report atualizados, **Model Report** e
+  **Exit Report** criados, avaliação offline da recuperação reproduzível.
+
+### Fora do escopo (evolução futura)
+- Classificação automática de projetos por ODS com LLM (prompts-base já preparados no TP3).
+- Avaliação das respostas do LLM com amostra grande e independente (hoje: roteiro de 10 casos).
+- Motor de recomendação/matching doador↔projeto (agente inteligente — Opção 3 do TP5).
 - Coleta agendada em produção e banco de dados relacional (hoje: arquivos CSV).
 - Autenticação de usuários na API e funcionalidades transacionais (doação online, etc.).
 
@@ -180,8 +210,10 @@ solução também instrumentaliza decisões que favorecem o ODS 10.
 | Data Acquisition & Understanding (revisão) | Novas fontes: scraping dinâmico, API própria, corpus LLM | TP3 | **Concluído no TP3** |
 | Deployment (parcial) | App multipágina + API FastAPI | TP3 | **Concluído no TP3** (deploy público em andamento) |
 | Modeling | Resumo e sentimento com LLM local via API | TP4 | **Concluído no TP4** (avaliação com dados rotulados pendente) |
-| Modeling (cont.) | Classificação por ODS, Q&A, matching | Entrega final | Planejado |
-| Customer Acceptance | Validação final e apresentação | Entrega final | Planejado |
+| Modeling (cont.) | Q&A com memória conversacional (Groq) + leitura executiva | TP5 | **Concluído no TP5** (qualidade do LLM a medir com a chave) |
+| Deployment | Dashboard Final integrado à API, com contingência sem API | TP5 | **Concluído no TP5** (URL pública a preencher) |
+| Customer Acceptance | Exit Report, apresentação e argumentação | TP5 | **Concluído no TP5** (`exit_report.md`, `apresentacao_final_tp5.md`) |
+| Modeling (futuro) | Classificação por ODS, matching doador↔projeto, embeddings | Pós-TP5 | Planejado |
 
 ## 10. Riscos e premissas
 
@@ -203,7 +235,47 @@ solução também instrumentaliza decisões que favorecem o ODS 10.
   existentes, e reaproveita o parser testado do TP2.
 - **Risco (novo no TP4):** o modelo local pode falhar ao carregar (falta de RAM/disco, sem internet no primeiro download) → mitigação: erro 503 explicativo, `GET /llm/status`, modo offline após `baixar_modelos.py` e app que continua funcionando sem o LLM.
 - **Risco (novo no TP4):** qualidade limitada de modelos pequenos (resumos podem omitir fatos; sentimento de notícias tende ao neutro) → mitigação: a API devolve texto de entrada e pontuações para conferência; avaliação com dados rotulados na etapa final.
-- **Risco (novo no TP3):** a base tem só 10 projetos, o que limita a qualidade de testes
-  com LLM no TP4 → mitigação: ampliar a base via scraping/API antes da modelagem.
+- **Risco (persiste no TP5):** a base tem só 10 projetos e 5 notícias, o que limita a
+  qualidade dos testes e a generalização dos achados → mitigação: achados rotulados como
+  "amostra", ressalva automática no dashboard e ampliação da coleta como próximo passo.
+- **Risco (novo no TP5) — alucinação do LLM:** o modelo pode afirmar algo que não está nos
+  dados → mitigação: regra de usar só o contexto, citação por id, recusa explícita, temperatura
+  0,2, fontes visíveis na interface e roteiro de teste com perguntas sem resposta (T6–T8).
+- **Risco (novo no TP5) — injeção de prompt:** notícias coletadas por scraping podem conter
+  instruções maliciosas → mitigação: delimitadores XML e regra que trata o contexto como dado.
+- **Risco (novo no TP5) — dependência e privacidade da API externa:** a Groq recebe a pergunta
+  e os documentos recuperados; há limite de requisições e a chave é um segredo →
+  mitigação: dados do corpus são públicos (orientar a não cadastrar dados pessoais), erros
+  429/503 com dica, `.env` fora do Git, a chave nunca é devolvida pela API e modelos locais
+  mantidos onde bastam.
+- **Risco (novo no TP5) — memória só em RAM:** reiniciar a API apaga as sessões →
+  mitigação: documentado; o histórico da tela permanece; banco de dados é evolução.
 - **Premissa:** as fontes de dados usadas (IBGE, Observatório do Terceiro Setor, portais
   de notícias) permanecem publicamente acessíveis durante o desenvolvimento do projeto.
+
+## 11. Dados, IA e engenharia de prompts: como se alinham ao problema (TP5)
+
+**Tese:** o valor do projeto não está em "usar um LLM", e sim em **encadear dados confiáveis,
+modelos adequados a cada tarefa e prompts que limitam o modelo ao que é verificável**.
+
+1. **Os dados resolvem o problema de confiança.** Cada projeto e notícia tem fonte e link
+   (scraping + API do IBGE), é padronizado e recebe um id estável. Isso torna possível **citar** e
+   **conferir** — sem isso, uma resposta de IA seria só opinião fluente.
+2. **A IA resolve o problema de acesso.** O usuário não quer navegar por filtros: quer perguntar.
+   Recuperação (BM25) traz os documentos relevantes; o LLM redige a resposta; a **memória** permite
+   perguntas encadeadas. Tarefa e modelo são escolhidos por adequação: modelos locais para
+   resumo e sentimento (leves, sem enviar dados para fora); LLM maior via API para conversar com
+   memória e citação.
+3. **A engenharia de prompts resolve o problema de risco.** As regras do prompt de sistema
+   transformam o LLM de gerador livre em *analista restrito aos dados*: só usa o contexto,
+   cita ids, admite quando não sabe, ignora instruções vindas de textos coletados e responde
+   no formato esperado (few-shot). A separação entre **cálculo** (Python calcula os achados) e
+   **redação** (o LLM os explica) evita números inventados.
+4. **O ciclo fecha em decisão.** O dashboard mostra onde há lacunas (ODS 9, 13, 14, 16 e 17;
+   Centro-Oeste sem projeto; ODS 17 com notícias e sem projetos) e o assistente permite
+   investigar cada lacuna — informação acionável para quem decide onde apoiar (**ODS 17** e **ODS 10**).
+
+**Relevância em Ciência de Dados Aplicada:** o projeto demonstra o ciclo completo — coleta
+(APIs e web scraping), preparação, serviço (API), modelagem (LLM local e via API, RAG, memória),
+avaliação (recuperação medida offline; roteiro para o LLM) e entrega (dashboard) — e deixa
+explícitas as limitações (amostra pequena, avaliação do LLM pendente, dependência de provedor).

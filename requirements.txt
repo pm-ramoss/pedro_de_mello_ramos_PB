@@ -18,6 +18,9 @@ uvicorn>=0.29
 pydantic>=2.6
 selenium>=4.20   # opcional: apenas para scraping_dinamico_selenium.py (requer Chrome)
 
+# TP5 (Assistente ESG com Groq): nenhuma dependência nova — a chamada usa requests e python-dotenv.
+# Para publicar só o app no Streamlit Cloud, use requirements-cloud.txt (sem torch/transformers).
+
 # TP4 (LLM local com HuggingFace)
 transformers>=4.40
 torch>=2.2        # a versão CPU basta (ver README, seção PyTorch)

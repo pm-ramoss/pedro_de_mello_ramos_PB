@@ -1,5 +1,5 @@
 """
-Conecta Impacto — Aplicação Streamlit multipágina (TP3).
+Conecta Impacto — Aplicação Streamlit multipágina (TP3, TP4 e TP5).
 
 Este arquivo é apenas o ponto de entrada: configura a página, monta o menu de
 navegação (`st.navigation`) e executa a página escolhida. O conteúdo de cada
@@ -23,8 +23,11 @@ utils.iniciar_estado()
 
 navegacao = st.navigation(
     {
+        "Entrega final (TP5)": [
+            st.Page("app_pages/dashboard_final.py", title="Dashboard Final + Assistente ESG", icon="📈", default=True),
+        ],
         "Conecta Impacto": [
-            st.Page("app_pages/visao_geral.py", title="Visão Geral", icon="📌", default=True),
+            st.Page("app_pages/visao_geral.py", title="Visão Geral", icon="📌"),
             st.Page("app_pages/projetos.py", title="Projetos Sociais", icon="🗂️"),
             st.Page("app_pages/estatisticas.py", title="Estatísticas e Gráficos", icon="📊"),
             st.Page("app_pages/noticias.py", title="Notícias e Nuvem de Palavras", icon="📰"),
@@ -51,6 +54,6 @@ navegacao.run()
 
 st.divider()
 st.caption(
-    "Conecta Impacto · TP4 · Python, Streamlit, FastAPI, Web Scraping e LLM local "
-    "(HuggingFace), alinhado à Agenda 2030 da ONU."
+    "Conecta Impacto · TP5 · Python, Streamlit, FastAPI, Web Scraping, LLM local (HuggingFace) "
+    "e LLM via API (Groq) com memória conversacional, alinhado à Agenda 2030 da ONU."
 )

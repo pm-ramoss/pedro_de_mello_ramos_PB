@@ -42,11 +42,13 @@ with col1:
         |---|---|
         | **TP1** | Proposta, Project Charter, Data Summary Report (esboço) e demo estática |
         | **TP2** | Interface em abas, scraping com BeautifulSoup, cache, sessão e upload/download |
-        | **TP3** | **Aplicação multipágina**, **API FastAPI** (GET/POST), scraping dinâmico (Selenium) e **preparação dos dados para LLMs** |
+        | **TP3** | Aplicação multipágina, API FastAPI (GET/POST), scraping dinâmico (Selenium) e preparação dos dados para LLMs |
+        | **TP4** | LLM local (HuggingFace): resumo e sentimento via `POST /processar_texto` |
+        | **TP5** | **Dashboard Final** com **Assistente ESG** (memória conversacional, LLM via Groq), achados automáticos e leitura executiva |
         """
     )
 
-    st.header("Arquitetura (TP3)")
+    st.header("Arquitetura")
     st.code(
         "Fontes web (BeautifulSoup / Selenium / API IBGE)\n"
         "        │\n"
@@ -55,10 +57,11 @@ with col1:
         "                                          │\n"
         "                          ┌───────────────┴───────────────┐\n"
         "                          ▼                               ▼\n"
-        "                 API FastAPI (Code/API)        corpus_llm.jsonl (TP4)\n"
-        "                          │\n"
-        "                          ▼\n"
-        "              App Streamlit multipágina\n"
+        "                 API FastAPI (Code/API)        corpus_llm.jsonl\n"
+        "                          │                               │\n"
+        "                          │            recuperação BM25 + LLM Groq (memória)\n"
+        "                          ▼                               ▼\n"
+        "              App Streamlit multipágina ◄──── Assistente ESG / insights (TP5)\n"
         "        (usa os arquivos locais se a API estiver fora do ar)",
         language="text",
     )
@@ -74,10 +77,11 @@ with col2:
     )
     st.header("Navegue pelo menu")
     st.markdown(
+        "- 📈 **Dashboard Final** — ciclo de dados, achados e Assistente ESG\n"
         "- 🗂️ **Projetos** — filtros, busca e favoritos\n"
         "- 📊 **Estatísticas** — gráficos e progresso das metas\n"
         "- 📰 **Notícias** — corpus e nuvem de palavras\n"
         "- 📤 **Meus Dados** — upload, cadastro e download\n"
         "- 🔌 **Console da API** — teste os endpoints\n"
-        "- 🤖 **Preparação para LLMs** — casos de uso da próxima etapa"
+        "- 🤖 **Preparação para LLMs** — corpus e prompts-base"
     )

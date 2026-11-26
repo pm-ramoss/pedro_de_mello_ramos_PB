@@ -183,3 +183,73 @@ pytest tests -q                            # testes (não baixam modelos)
 Git sugerido: `git commit -m "Modeling: LLM local (HuggingFace) integrado ao FastAPI com tratamento de erros"`.
 O Streamlit Community Cloud **não** comporta esses modelos (RAM/disco limitados); a demo do
 LLM deve ser feita localmente.
+
+## 8. Assistente ESG e dashboard final no TP5
+
+### 8.1 Configurar a chave da Groq (segredo)
+
+```bash
+cp .env.example .env        # Windows: copy .env.example .env
+# edite .env e preencha GROQ_API_KEY=...   (crie a chave em https://console.groq.com/keys)
+```
+
+O `.env` já está no `.gitignore`: **nunca o versione** e nunca cole a chave no código, em
+prints ou na apresentação. A API e o app leem `GROQ_API_KEY` do `.env` ou do ambiente. Se a chave
+vazar, revogue-a no console da Groq. Variáveis opcionais (modelo, timeout, nº de trocas) estão
+comentadas no `.env.example`.
+
+### 8.2 Executar
+
+```bash
+pip install -r requirements.txt                                   # nenhuma dependência nova no TP5
+uvicorn main:app --reload --app-dir Code/API --port 8000          # terminal 1 (opcional para o chat)
+streamlit run app.py                                              # terminal 2 -> página 📈 Dashboard Final
+pytest tests -q                                                   # testes (Groq simulada, sem rede)
+python Code/Modeling/avaliar_recuperacao.py                       # avaliação offline da recuperação
+```
+
+O chat funciona **com ou sem a API**: sem ela, o app chama o mesmo serviço dentro do próprio processo.
+
+### 8.3 Deploy no Streamlit Community Cloud
+
+1. O `requirements.txt` completo inclui `torch` e `transformers` (TP4), pesados demais para o plano
+   gratuito. Para publicar, use `requirements-cloud.txt` (renomeie-o para `requirements.txt` no
+   repositório de deploy ou em uma branch `deploy`).
+2. Em **Settings → Secrets** do app, adicione:
+   ```toml
+   GROQ_API_KEY = "sua_chave_aqui"
+   ```
+   O app copia esse segredo para o ambiente (`app_utils._segredos_para_env`).
+3. Na nuvem o app roda sem API e sem os modelos locais; a página 🧠 (LLM local) mostrará o aviso de
+   API fora do ar, e o Dashboard Final continua completo.
+4. A memória do chat vive no processo do app e some se o app for reiniciado/hibernar.
+
+### 8.4 Git — sugestão de commits do TP5
+
+```bash
+git checkout -b tp5-assistente-esg
+git add Code/API/chat_service.py Code/API/insights.py Code/API/schemas.py Code/API/main.py
+git commit -m "Modeling: Assistente ESG com memória conversacional (RAG + Groq) e /insights"
+git add Code/Modeling app_chat.py app_utils.py app.py app_pages .env.example requirements-cloud.txt
+git commit -m "Deployment: Dashboard Final com chat, achados e leitura executiva"
+git add tests
+git commit -m "Tests: chat, memória, erros da Groq, insights e avaliação da recuperação"
+git add Docs README.md
+git commit -m "Docs: TDSP final (Charter, Data Summary, Model Report, Exit Report) e apresentação"
+git checkout main && git merge tp5-assistente-esg
+```
+
+### 8.5 Estrutura de diretórios — acréscimos do TP5
+
+```
+app_chat.py                                   (novo — componente de chat)
+app_pages/dashboard_final.py                  (novo — 📈 Dashboard Final, página padrão)
+Code/API/chat_service.py                      (novo — RAG + memória + Groq)
+Code/API/insights.py                          (novo — achados determinísticos)
+Code/Modeling/prompts_chat.py                 (novo — engenharia de prompts do chat)
+Code/Modeling/avaliar_recuperacao.py          (novo — avaliação offline da recuperação)
+tests/test_chat_service.py, test_insights.py, test_avaliacao_recuperacao.py, test_api_chat.py, helpers_chat.py
+Docs/Project/model_report.md, exit_report.md, apresentacao_final_tp5.md, avaliacao_recuperacao.csv
+.env.example, requirements-cloud.txt
+```
+

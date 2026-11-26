@@ -1,0 +1,15 @@
+pergunta,esperado,recuperado,posicao_1o_correto,tem_resposta
+Quais projetos de educação existem?,Escola de Robótica | Alfabetização,Escola de Robótica Comunitária | Alfabetização de Jovens e Adultos,1,True
+Tem algum projeto sobre energia solar?,Energia Solar,Energia Solar Comunitária,1,True
+Existe projeto de saneamento no Amazonas?,Água Limpa,Água Limpa para Todos,1,True
+Quero apoiar a igualdade de gênero,Mulheres na Tecnologia,Mulheres na Tecnologia,1,True
+Algum projeto em Pernambuco?,Mulheres na Tecnologia,Mulheres na Tecnologia,1,True
+Projetos de reciclagem em Minas Gerais,Reciclagem Solidária,Reciclagem Solidária,1,True
+Tem projeto para idosos e inclusão digital?,Inclusão Digital,Inclusão Digital na Terceira Idade,1,True
+Saúde mental para jovens no Rio Grande do Sul,Saúde Mental,Saúde Mental Jovem | Alfabetização de Jovens e Adultos | Escola de Robótica Comunitária,1,True
+Quais projetos geram renda para mulheres artesãs?,Renda Extra,Renda Extra para Artesãs | Mulheres na Tecnologia | Energia Solar Comunitária,1,True
+Hortas comunitárias contra a fome,Horta Urbana,Horta Urbana Sustentável | Energia Solar Comunitária | Escola de Robótica Comunitária,1,True
+O que as notícias dizem sobre a conferência nacional dos ODS?,Conferência Nacional,Governo convoca 1ª Conferência Nacional dos ODS para debater Agenda 2030 em Brasília | Selo-ODS convida universidades brasileiras para debater implementação da Agenda 2030 | Reciclagem Solidária,1,True
+Selo ODS universidades,Selo-ODS,Selo-ODS convida universidades brasileiras para debater implementação da Agenda 2030 | Reciclagem Solidária | Renda Extra para Artesãs,1,True
+Qual é o valor mínimo de doação para apoiar um projeto?,(sem resposta na base),(nada),0,False
+Qual o telefone da Associação Sol para Todos?,(sem resposta na base),Energia Solar Comunitária | Água Limpa para Todos | Horta Urbana Sustentável,0,False

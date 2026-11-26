@@ -34,6 +34,11 @@ st.markdown(
     | GET | `/llm/documentos` | Documentos texto + metadados prontos para LLMs |
     | GET | `/llm/status` | Modelos locais configurados e se já foram carregados |
     | **POST** | `/processar_texto` | Resumo ou sentimento de um texto com LLM local (use a página 🧠) |
+    | **POST** | `/chat` | **(TP5)** Mensagem ao Assistente ESG; reenvie `sessao_id` para manter a memória |
+    | GET | `/chat/{sessao_id}/historico` | **(TP5)** Histórico e estado da memória da sessão |
+    | DELETE | `/chat/{sessao_id}` | **(TP5)** Esquece a sessão |
+    | GET | `/chat/status` | **(TP5)** Modelo da Groq e se a chave está configurada (nunca exibe a chave) |
+    | **POST** | `/insights` | **(TP5)** Leitura executiva redigida pelo LLM sobre achados calculados |
     """
 )
 
@@ -41,7 +46,7 @@ st.subheader("Testar um endpoint (GET)")
 c1, c2 = st.columns([1, 2])
 rota = c1.selectbox(
     "Rota",
-    ["/saude", "/projetos", "/noticias", "/estatisticas", "/llm/documentos", "/llm/status"],
+    ["/saude", "/projetos", "/noticias", "/estatisticas", "/llm/documentos", "/llm/status", "/chat/status"],
 )
 params: dict = {}
 if rota == "/projetos":

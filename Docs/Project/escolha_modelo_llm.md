@@ -180,3 +180,16 @@ local que sustenta a justificativa deste documento.
 - Os modelos vêm do HuggingFace Hub; cada um tem sua licença — consulte o *model card*
   antes de uso além do acadêmico.
 - A API continua sem autenticação (uso acadêmico/local).
+
+## 11. Extensão no TP5: LLM via API (Groq) para o chat com memória
+
+Os dois modelos locais deste documento continuam responsáveis por **resumo** e **sentimento**.
+Para o **Assistente ESG** (conversa com memória, citação de fontes e seguimento de regras do
+prompt), um modelo pequeno de CPU não é adequado (ver a seção 1: "Geração livre de texto e Q&A
+exigiriam modelos bem maiores"). Por isso o TP5 usa um modelo grande hospedado na **Groq**
+(`openai/gpt-oss-120b`, configurável; o Llama 3.3 70B inicial foi desativado pela Groq em 16/08/2026). A comparação completa (qualidade, latência, custo,
+privacidade, reprodutibilidade), a arquitetura e a avaliação estão em
+`Docs/Project/model_report.md`; os prompts, em `Code/Modeling/prompts_chat.py`; as rotas, em
+`Docs/API/api_documentacao.md`. Antes de usar outro `CONECTA_GROQ_MODELO`, confirme o id no
+catálogo atual do provedor: o catálogo muda.
+

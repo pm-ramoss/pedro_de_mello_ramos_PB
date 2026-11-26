@@ -1,9 +1,10 @@
-# Data Summary Report — Conecta Impacto (Revisado — TP3)
+# Data Summary Report — Conecta Impacto (Versão final — TP5)
 
 Este documento relaciona as fontes de dados do projeto **Conecta Impacto**, com o tipo
 de dado, formato, forma de coleta e objetivo de uso, e apresenta o Data Quality Report
 das coletas executadas até o TP3. **Novidades do TP3** estão marcadas nas tabelas e
-resumidas na seção 5.
+resumidas na seção 5; a **seção 7 (TP5)** mostra como os dados coletados foram integrados e
+usados ao longo de todo o ciclo, da coleta ao insight gerado por IA.
 
 ## 1. Fontes de dados
 
@@ -17,7 +18,7 @@ resumidas na seção 5.
 | 6 | Upload de CSV / cadastro pelo próprio usuário **(TP2; persistente no TP3)** | Projetos sociais adicionais, no mesmo schema da base | CSV | Upload ou formulário no app → `POST /projetos` → `Data/Processed/projetos_enviados.csv` | Complementar a base de projetos sem alterar código e sem perder os dados ao fim da sessão |
 | 7 | Observatório do Terceiro Setor — lista de causas, **renderizada dinamicamente** **(novo — TP3)** | Mesma taxonomia de 15 causas, agora com o conteúdo carregado por JavaScript | HTML renderizado (DOM final) | Web Scraping dinâmico (`Selenium` + Chrome headless; parser BeautifulSoup reaproveitado) — `Code/DataAcquisition/scraping_dinamico_selenium.py` | Completar as 8 causas que o scraping estático não alcança; script opcional (ver seção 4) |
 | 8 | API do próprio projeto (FastAPI) **(novo — TP3)** | Visão unificada dos dados de projetos, notícias, estatísticas e documentos para LLM | JSON (API REST) | `Code/API/main.py`, lendo os CSVs de `Data/Processed/` | Fonte única consumida pelo app Streamlit e por clientes externos |
-| 9 | Corpus para LLMs **(novo — TP3)** | Projetos + notícias convertidos em documentos de texto com metadados e estimativa de tokens | JSON Lines | `Code/DataPreparation/preparar_corpus_llm.py` → `Data/Processed/corpus_llm.jsonl` | Insumo dos casos de uso de LLM do TP4 |
+| 9 | Corpus para LLMs **(novo — TP3)** | Projetos + notícias convertidos em documentos de texto com metadados e estimativa de tokens | JSON Lines | `Code/DataPreparation/preparar_corpus_llm.py` → `Data/Processed/corpus_llm.jsonl` | Insumo dos casos de uso de LLM do TP4; **no TP5 é o conhecimento do Assistente ESG** (recuperação BM25 → contexto do prompt) |
 
 ## 2. Data Quality Report (coletas executadas até o TP3)
 
@@ -100,3 +101,61 @@ O enunciado do TP3 pede avaliar se o Selenium é realmente necessário. Decisão
   "9 UFs" descrevem essa amostra, não o universo de projetos sociais do país.
 - Uso de licença/termos de uso de cada fonte deve ser respeitado; os dados são coletados
   para fins acadêmicos e não comerciais.
+
+## 7. Integração dos dados no ciclo completo (TP5)
+
+### 7.1 Linhagem: da fonte ao insight
+
+| Fonte | Coleta (script) | Dado bruto | Preparação | Dado processado | Onde é usado |
+|---|---|---|---|---|---|
+| Observatório do Terceiro Setor (projetos) | `scraping_observatorio.py` (BeautifulSoup) | `Data/Raw/projetos_observatorio.csv` (10) | `preparar_dados.py` | `Data/Processed/projetos_sociais.csv` (10) | API `/projetos`, páginas Projetos/Estatísticas, corpus, chat, achados |
+| Observatório (causas) | `scraping_causas_sociais.py`; `scraping_dinamico_selenium.py` (opcional) | `Data/Raw/causas_observatorio.csv` (7 de 15) | taxonomia de causas | — | Padronização de causas |
+| Portais de notícias ESG/ODS | `scraping_noticias_esg.py` | `Data/Raw/noticias_esg_ods.csv` (5) + `noticias_txt/` (5) | `preparar_dados.py noticias` (dedup, datas) | `Data/Processed/noticias_processadas.csv` (5) | Página Notícias, nuvem de palavras, sentimento (TP4), corpus, chat |
+| API do IBGE | `coleta_ibge.py` | indicadores por UF/município | cruzamento por localização (futuro) | — | Contexto regional (ODS 10) |
+| Usuários (formulário/upload/API) | `POST /projetos` | — | validação Pydantic | `projetos_enviados.csv` | Mesmos usos dos projetos curados |
+| **Corpus (TP3)** | `preparar_corpus_llm.py` | projetos + notícias processados | texto + metadados + id estável | `corpus_llm.jsonl` (15 documentos, ≈ 940 tokens) | **RAG do Assistente ESG** e página Preparação para LLMs |
+| **Estatísticas (TP3)** | `repositorio.estatisticas()` | projetos + notícias | contagens por causa/UF/ODS | `GET /estatisticas` | Dashboard, bloco `<indicadores>` do prompt, achados |
+
+### 7.2 Como cada dado alimenta a IA
+
+1. **Corpus → contexto do LLM.** A cada pergunta, o BM25 (`Recuperador`) escolhe até 4
+   documentos; o texto, o id e o link entram no bloco `<contexto>` do prompt. O modelo é
+   instruído a responder só com isso e a citar os ids.
+2. **Estatísticas → indicadores.** Os totais e contagens entram no bloco `<indicadores>` do
+   prompt de sistema, para perguntas agregadas ("quais ODS não têm projeto?") que nenhum
+   documento individual responde.
+3. **Estatísticas → achados → leitura executiva.** `insights.py` calcula lacunas de ODS,
+   cobertura regional e descompasso notícias × projetos; esses achados (e só eles) vão no
+   prompt de `POST /insights`. Assim, os números são verificáveis e o LLM apenas os redige.
+4. **Notícias → sentimento e resumo (TP4).** Os modelos locais processam as mesmas notícias
+   (`POST /processar_texto`).
+5. **Dados enviados pelo usuário** entram no corpus na chamada seguinte (o índice é
+   reconstruído quando o conjunto de documentos muda), sem reiniciar a API.
+
+### 7.3 Qualidade dos dados usados pela IA
+
+| Verificação | Resultado |
+|---|---|
+| Campos essenciais (nome, causa, UF) nos projetos | 100 % (10/10) |
+| Documentos com id estável e link da fonte | 15/15 |
+| Notícias duplicadas | 0 (deduplicação por título + URL) |
+| Cobertura de ODS pelos projetos | 12 de 17 (sem: 9, 13, 14, 16, 17) |
+| Cobertura de UFs | 9 de 27; Centro-Oeste sem projetos |
+| Recuperação sobre o corpus (offline) | Hit@3 = 1,00 em 12 perguntas (`avaliar_recuperacao.py`) |
+
+### 7.4 Dados novos gerados no TP5
+
+| Dado | Persistência | Observação |
+|---|---|---|
+| Conversas e memória do chat | **Somente RAM** (por sessão; até 200 sessões) | Não são gravadas em disco; reiniciar a API as apaga |
+| Respostas do LLM | Não persistidas | Cada resposta traz as fontes recuperadas para conferência |
+| `Docs/Project/avaliacao_recuperacao.csv` | Arquivo versionado | Detalhe da avaliação offline da recuperação |
+
+### 7.5 Limitações específicas do TP5
+
+- O corpus é minúsculo (15 documentos): o chat funciona como prova de conceito do ciclo; a
+  qualidade das respostas com bases maiores não foi avaliada.
+- Os achados regionais e por ODS descrevem a **amostra curada**, não o universo de projetos do país.
+- Pergunta e documentos recuperados são enviados à Groq; os dados do corpus são públicos, mas
+  projetos cadastrados pelos usuários também podem ser enviados — orientar a não incluir dados pessoais.
+

@@ -1,4 +1,4 @@
-"""Página 7 — Preparação para LLMs (casos de uso planejados para o TP4)."""
+"""Página — Preparação para LLMs (corpus e prompts-base)."""
 
 import json
 
@@ -10,8 +10,9 @@ from prompts_llm import CASOS_DE_USO, montar_prompt
 
 st.title("🤖 Preparação para LLMs")
 st.caption(
-    "Nesta etapa **não há chamadas a modelos**: o objetivo é deixar dados e prompts prontos "
-    "para que a integração com LLMs (TP4) seja simples."
+    "Esta página **não chama modelos**: mostra o corpus e os prompts-base que alimentam as etapas "
+    "de LLM (TP4: resumo e sentimento; TP5: Assistente ESG, cujos prompts finais estão em "
+    "`Code/Modeling/prompts_chat.py`)."
 )
 
 documentos, origem = utils.obter_documentos_llm()
@@ -43,7 +44,7 @@ st.download_button(
 st.divider()
 
 # ---------------------------------------------------------------- casos de uso
-st.subheader("Casos de uso planejados")
+st.subheader("Casos de uso mapeados (prompts-base do TP3)")
 abas = st.tabs([c["titulo"] for c in CASOS_DE_USO.values()])
 for aba, (chave, caso) in zip(abas, CASOS_DE_USO.items()):
     with aba:

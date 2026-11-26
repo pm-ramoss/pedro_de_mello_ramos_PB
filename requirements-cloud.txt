@@ -1,0 +1,14 @@
+# Dependências mínimas para publicar SOMENTE o app Streamlit (Streamlit Community Cloud).
+# Sem torch/transformers (pesados demais para o plano gratuito): o resumo/sentimento locais do TP4
+# não funcionam na nuvem, mas o Dashboard Final e o Assistente ESG (Groq) funcionam.
+# Uso: no repositório de deploy, renomeie este arquivo para requirements.txt (ou aponte o deploy para ele).
+streamlit>=1.40
+pandas>=2.2
+requests>=2.31
+beautifulsoup4>=4.12
+lxml>=5.2
+python-dotenv>=1.0
+plotly>=5.22
+pydantic>=2.6
+wordcloud>=1.9
+matplotlib>=3.8

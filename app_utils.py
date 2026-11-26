@@ -206,9 +206,149 @@ def status_llm() -> dict | None:
 
 
 # --------------------------------------------------------------------------
+# Assistente ESG (chat com memória) e insights — TP5
+#   API primeiro (POST /chat); se a API estiver fora do ar, chama o mesmo serviço
+#   dentro do processo do Streamlit (útil no Streamlit Community Cloud). A memória
+#   fica onde a conversa foi processada: ao trocar de API para local no meio da
+#   conversa, a memória recomeça (o histórico exibido na tela é mantido).
+# --------------------------------------------------------------------------
+TIMEOUT_CHAT_S = 90
+
+
+def _segredos_para_env() -> None:
+    """Lê GROQ_API_KEY de st.secrets (Streamlit Cloud) para o ambiente, se ainda não estiver definida."""
+    if os.environ.get("GROQ_API_KEY"):
+        return
+    try:
+        chave = st.secrets.get("GROQ_API_KEY")
+    except Exception:  # sem arquivo secrets.toml
+        chave = None
+    if chave:
+        os.environ["GROQ_API_KEY"] = str(chave)
+
+
+def _mensagem_de_erro(r: requests.Response) -> str:
+    try:
+        corpo = r.json()
+    except ValueError:
+        return f"A API respondeu {r.status_code}."
+    if "codigo" in corpo:
+        return f"{corpo['mensagem']} — {corpo['dica']}"
+    if isinstance(corpo.get("detail"), list):
+        return "Dados inválidos — " + "; ".join(
+            f"{'.'.join(str(x) for x in e['loc'][1:])}: {e['msg']}" for e in corpo["detail"]
+        )
+    return f"A API respondeu {r.status_code}: {corpo.get('detail', corpo)}"
+
+
+def _servico_chat_local():
+    import chat_service  # noqa: PLC0415 — importado só quando a API está fora do ar
+
+    return chat_service
+
+
+def conversar(mensagem: str, sessao_id: str | None = None) -> tuple[bool, dict | str, str]:
+    """Envia uma mensagem ao Assistente ESG. Retorna (ok, resposta_json | mensagem_de_erro, origem)."""
+    if _api_ativa():
+        try:
+            r = chamar_api(
+                "POST", "/chat", json={"mensagem": mensagem, "sessao_id": sessao_id}, timeout=TIMEOUT_CHAT_S
+            )
+        except requests.Timeout:
+            return False, "A API demorou demais para responder. Tente novamente.", ORIGEM_API
+        except requests.RequestException:
+            pass  # cai no serviço local
+        else:
+            return (True, r.json(), ORIGEM_API) if r.status_code == 200 else (False, _mensagem_de_erro(r), ORIGEM_API)
+    cs = _servico_chat_local()
+    try:
+        return True, cs.servico.responder(mensagem, sessao_id), ORIGEM_LOCAL
+    except cs.ServicoLLMError as exc:
+        return False, f"{exc} — {exc.dica}", ORIGEM_LOCAL
+
+
+def obter_insights() -> tuple[bool, dict | str, str]:
+    """Leitura executiva (POST /insights ou serviço local). Retorna (ok, resposta | erro, origem)."""
+    if _api_ativa():
+        try:
+            r = chamar_api("POST", "/insights", timeout=TIMEOUT_CHAT_S)
+        except requests.Timeout:
+            return False, "A API demorou demais para responder. Tente novamente.", ORIGEM_API
+        except requests.RequestException:
+            pass
+        else:
+            return (True, r.json(), ORIGEM_API) if r.status_code == 200 else (False, _mensagem_de_erro(r), ORIGEM_API)
+    cs = _servico_chat_local()
+    try:
+        return True, cs.servico.gerar_insights(), ORIGEM_LOCAL
+    except cs.ServicoLLMError as exc:
+        return False, f"{exc} — {exc.dica}", ORIGEM_LOCAL
+
+
+def status_chat() -> tuple[dict, str]:
+    """Modelo e presença da chave da Groq (nunca o valor da chave)."""
+    if _api_ativa():
+        try:
+            r = chamar_api("GET", "/chat/status")
+            r.raise_for_status()
+            return r.json(), ORIGEM_API
+        except (requests.RequestException, ValueError):
+            pass
+    return _servico_chat_local().servico.status(), ORIGEM_LOCAL
+
+
+def limpar_conversa(sessao_id: str | None) -> None:
+    """Esquece a memória da sessão na API e no serviço local (silencioso se não existir)."""
+    if not sessao_id:
+        return
+    if _api_ativa():
+        try:
+            chamar_api("DELETE", f"/chat/{sessao_id}")
+        except requests.RequestException:
+            pass
+    try:
+        _servico_chat_local().servico.limpar(sessao_id)
+    except ImportError:
+        pass
+
+
+@st.cache_data(ttl=20, show_spinner=False)
+def resumo_pipeline() -> list[dict]:
+    """Registros em cada etapa do ciclo de dados (lidos dos arquivos do projeto)."""
+    raiz = repo.ROOT_DIR
+
+    def linhas(caminho: Path) -> int:
+        try:
+            return len(pd.read_csv(caminho))
+        except (OSError, ValueError, pd.errors.EmptyDataError):
+            return 0
+
+    raw = raiz / "Data" / "Raw"
+    proc = raiz / "Data" / "Processed"
+    txts = len(list((raw / "noticias_txt").glob("*.txt"))) if (raw / "noticias_txt").exists() else 0
+    docs, _ = obter_documentos_llm()
+    tokens = sum(int(d.get("tokens_estimados", 0)) for d in docs)
+    return [
+        {"etapa": "1. Coleta", "o_que": "Web scraping (BeautifulSoup/Selenium) e API do IBGE",
+         "artefato": "Data/Raw/*.csv, noticias_txt/",
+         "volume": f"{linhas(raw / 'projetos_observatorio.csv') + linhas(raw / 'noticias_esg_ods.csv') + linhas(raw / 'causas_observatorio.csv') + txts} registros/arquivos"},
+        {"etapa": "2. Preparação", "o_que": "Limpeza, padronização, deduplicação, ids estáveis",
+         "artefato": "Data/Processed/*.csv",
+         "volume": f"{linhas(proc / 'projetos_sociais.csv') + linhas(proc / 'noticias_processadas.csv') + linhas(proc / 'projetos_enviados.csv')} registros"},
+        {"etapa": "3. Corpus para IA", "o_que": "Documentos de texto + metadados (RAG)",
+         "artefato": "corpus_llm.jsonl / GET /llm/documentos", "volume": f"{len(docs)} documentos"},
+        {"etapa": "4. Modelagem (IA)", "o_que": "Recuperação BM25 + LLM Groq com memória; HF local (TP4)",
+         "artefato": "chat_service.py, llm_service.py", "volume": f"≈{tokens} tokens de contexto"},
+        {"etapa": "5. Insights", "o_que": "Achados calculados + leitura executiva do LLM",
+         "artefato": "insights.py, POST /insights", "volume": "achados + leitura executiva"},
+    ]
+
+
+# --------------------------------------------------------------------------
 # Estado de sessão compartilhado entre as páginas
 # --------------------------------------------------------------------------
 def iniciar_estado() -> None:
+    _segredos_para_env()
     if "favoritos" not in st.session_state:
         st.session_state.favoritos = set()
     if "projetos_extras" not in st.session_state:
