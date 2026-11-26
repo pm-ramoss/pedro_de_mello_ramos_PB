@@ -26,6 +26,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
+from pathlib import Path
 from typing import Any, Callable
 
 # Modo offline: as bibliotecas da HuggingFace leem estas variáveis ao serem importadas,
@@ -105,9 +106,61 @@ DICA_CARGA = (
 
 
 DICA_TOKENIZADOR = (
-    "Incompatibilidade entre sentencepiece e protobuf. Rode: pip install -U protobuf sentencepiece "
-    "e reinicie a API."
+    "Problema com o tokenizador do modelo de resumo (sentencepiece). No MESMO Python/venv que roda a API, "
+    "teste: python -c \"import sentencepiece\". Se falhar, rode: pip install -U sentencepiece protobuf. "
+    "Depois reinicie a API."
 )
+
+
+class _TokenizadorSentencePiece:
+    """
+    Tokenizador T5 mínimo que lê o `spiece.model` direto com a biblioteca `sentencepiece`.
+
+    É a última alternativa quando o `AutoTokenizer` falha: versões recentes do transformers, sem
+    conseguir montar o tokenizador T5, caem no extrator TikToken, que não entende `spiece.model`
+    (erro "Error parsing line b'\\x0e' ... spiece.model"). Aqui o transformers não participa.
+    Convenção T5: ids de pad=0, eos=1, unk=2; a entrada termina com </s>.
+    """
+
+    def __init__(self, sp: Any) -> None:
+        self._sp = sp
+        eos = sp.eos_id()
+        self._eos = eos if eos >= 0 else 1
+        self._especiais = {0, 1, 2} | {i for i in (sp.pad_id(), sp.eos_id(), sp.unk_id()) if i >= 0}
+
+    @classmethod
+    def carregar(cls, modelo: str) -> "_TokenizadorSentencePiece":
+        import sentencepiece as spm  # ImportError aqui = pacote ausente neste Python
+
+        caminho = Path(modelo) / "spiece.model"
+        if caminho.is_file():
+            arquivo = str(caminho)
+        else:
+            from huggingface_hub import hf_hub_download  # respeita HF_HUB_OFFLINE e o cache local
+
+            arquivo = hf_hub_download(repo_id=modelo, filename="spiece.model")
+        sp = spm.SentencePieceProcessor()
+        sp.Load(arquivo)
+        return cls(sp)
+
+    def _ids(self, texto: str, max_length: int) -> list[int]:
+        return self._sp.encode(texto)[: max(1, max_length - 1)] + [self._eos]
+
+    def __call__(self, texto: str, return_tensors: str = "pt", truncation: bool = True,
+                 max_length: int = 512, **_ignorados: Any) -> dict:
+        import torch
+
+        ids = self._ids(texto, max_length)
+        return {
+            "input_ids": torch.tensor([ids], dtype=torch.long),
+            "attention_mask": torch.ones(1, len(ids), dtype=torch.long),
+        }
+
+    def decode(self, ids: Any, skip_special_tokens: bool = True, **_ignorados: Any) -> str:
+        lista = [int(i) for i in (ids.tolist() if hasattr(ids, "tolist") else ids)]
+        if skip_special_tokens:
+            lista = [i for i in lista if i not in self._especiais]
+        return self._sp.decode(lista)
 
 
 def _criar_resumidor(modelo: str) -> Callable[..., Any]:
@@ -119,15 +172,30 @@ def _criar_resumidor(modelo: str) -> Callable[..., Any]:
     import torch
     from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
+    tokenizador: Any = None
     try:
         tokenizador = AutoTokenizer.from_pretrained(modelo)
     except Exception as exc_rapido:  # noqa: BLE001
-        # Contorno: o tokenizador "lento" lê o spiece.model direto com a biblioteca sentencepiece,
+        # 1º contorno: o tokenizador "lento" lê o spiece.model com a biblioteca sentencepiece,
         # sem a conversão que depende de protobuf compatível (causa comum de falha no Windows).
         try:
             tokenizador = AutoTokenizer.from_pretrained(modelo, use_fast=False)
         except Exception:  # noqa: BLE001
-            raise exc_rapido from None
+            pass
+        # 2º contorno: sem o transformers, lendo o spiece.model direto com sentencepiece.
+        if tokenizador is None:
+            try:
+                tokenizador = _TokenizadorSentencePiece.carregar(modelo)
+            except ImportError as exc_sp:
+                raise RuntimeError(
+                    "o pacote 'sentencepiece' não está instalado neste Python (pip install sentencepiece). "
+                    f"Erro original do transformers: {type(exc_rapido).__name__}: {exc_rapido}"
+                ) from exc_sp
+            except Exception as exc_sp:  # noqa: BLE001
+                raise RuntimeError(
+                    f"sentencepiece não conseguiu ler o spiece.model ({type(exc_sp).__name__}: {exc_sp}). "
+                    f"Erro original do transformers: {type(exc_rapido).__name__}: {exc_rapido}"
+                ) from exc_sp
     rede = AutoModelForSeq2SeqLM.from_pretrained(modelo)
     rede.eval()
 

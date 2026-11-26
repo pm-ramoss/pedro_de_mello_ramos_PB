@@ -285,4 +285,41 @@ def test_tokenizador_falha_nos_dois_caminhos_traz_dica_de_protobuf(monkeypatch):
     with pytest.raises(ModeloIndisponivelError) as e:
         ls.criar_pipeline_hf("resumo", "recogna-nlp/ptt5-base-summ")
     assert "spiece.model" in str(e.value)                 # mantém o erro original
-    assert "pip install -U protobuf sentencepiece" in e.value.dica
+    assert "pip install -U sentencepiece protobuf" in e.value.dica
+
+
+# ------------------------------------------------------------------ tokenizador sentencepiece direto
+class _SPFalso:
+    """Imita SentencePieceProcessor: cada palavra vira um id (a partir de 10)."""
+
+    def __init__(self):
+        self.vocab = {}
+
+    def eos_id(self): return 1
+    def pad_id(self): return 0
+    def unk_id(self): return 2
+
+    def encode(self, texto):
+        return [self.vocab.setdefault(p, 10 + len(self.vocab)) for p in texto.split()]
+
+    def decode(self, ids):
+        inverso = {v: k for k, v in self.vocab.items()}
+        return " ".join(inverso[i] for i in ids)
+
+
+def test_tokenizador_sentencepiece_adiciona_eos_e_trunca():
+    from llm_service import _TokenizadorSentencePiece
+
+    tok = _TokenizadorSentencePiece(_SPFalso())
+    assert tok._ids("a b c", 512) == [10, 11, 12, 1]
+    ids = tok._ids("a b c d e", 4)
+    assert len(ids) == 4 and ids[-1] == 1  # trunca mantendo </s>
+
+
+def test_tokenizador_sentencepiece_decode_remove_especiais():
+    from llm_service import _TokenizadorSentencePiece
+
+    sp = _SPFalso()
+    tok = _TokenizadorSentencePiece(sp)
+    ids = tok._ids("olá mundo", 512)
+    assert tok.decode([0] + ids) == "olá mundo"
