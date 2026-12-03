@@ -6,7 +6,7 @@
 
 | Link | URL |
 |---|---|
-| Repositório GitHub | *(preencher)* |
+| Repositório GitHub | https://github.com/pm-ramoss/pedro_de_mello_ramos_PB |
 | App publicado | *(preencher)* |
 
 ## 1. Visão geral
