@@ -60,7 +60,10 @@ devolve também o texto de entrada e a taxa de compressão para comparação.
 | Hardware | **CPU basta**; GPU é opcional (o código não exige) |
 | RAM | ~4 GB livres para carregar os dois modelos juntos (pesos ≈ 1,5 GB + sobrecarga do PyTorch) |
 | Disco | ~2 GB para os pesos + o PyTorch (versão CPU) |
-| Latência | 1ª chamada de cada tarefa: carregamento do modelo (segundos a dezenas de segundos); depois, em CPU, de centenas de ms (sentimento) a alguns segundos (resumo) — **valores a medir na sua máquina** e anotar na seção 6 |
+| Latência | 1ª chamada de cada tarefa: carregamento do modelo (segundos a dezenas de segundos); depois, em CPU, de centenas de ms (sentimento) a alguns segundos (resumo) — valores medidos na seção 8 |
+
+**Medido (Windows 11, CPU de 12 threads, 15,9 GB de RAM):** a API chegou a ≈ 1,9 GB de RAM com os dois modelos
+carregados (121,7 MB antes da 1ª chamada), abaixo da estimativa de ~4 GB acima. Detalhes na seção 8.
 
 Os modelos são carregados **sob demanda** (só quando a tarefa é usada pela primeira vez)
 e mantidos em memória, para não pagar o carregamento a cada requisição nem ocupar RAM com
@@ -105,22 +108,22 @@ Streamlit (página 🧠) ──HTTP──► FastAPI  POST /processar_texto
   `ResultadoSentimento` (`rotulo`, `confianca` 0–1, `pontuacoes`). O FastAPI valida a
   resposta contra esse modelo antes de enviá-la.
 
-Exemplo — `POST /processar_texto` com `{"tarefa":"sentimento","texto":"Projeto excelente!"}`:
+Exemplo real — `POST /processar_texto` com `{"tarefa":"sentimento","texto":"<notícia 4>"}` (execução de 03/12/2026):
 
 ```json
 {
   "tarefa": "sentimento",
   "modelo": "lxyuan/distilbert-base-multilingual-cased-sentiments-student",
-  "texto_entrada": "Projeto excelente!",
-  "n_caracteres_entrada": 18,
-  "tempo_ms": 120,
+  "texto_entrada": "Objetivos de Desenvolvimento Sustentável da Agenda 2030 estão em risco, alerta ONU\n\nRelatório da ONU aponta que… (abreviado)",
+  "n_caracteres_entrada": 440,
+  "tempo_ms": 36,
   "resultado": {
-    "tarefa": "sentimento", "rotulo": "positivo", "confianca": 0.93,
-    "pontuacoes": {"positivo": 0.93, "neutro": 0.05, "negativo": 0.02}
+    "tarefa": "sentimento", "rotulo": "negativo", "confianca": 0.7784,
+    "pontuacoes": {"negativo": 0.7784, "positivo": 0.1379, "neutro": 0.0837}
   }
 }
 ```
-*(valores ilustrativos do formato; os números reais dependem do modelo.)*
+*(resposta real, registrada em `Docs/Project/registro_testes_llm.md`; só o `texto_entrada` foi abreviado aqui.)*
 
 ## 7. Tratamento de erros
 
@@ -152,18 +155,32 @@ Detalhes de implementação e limites:
 - `tests/test_api_llm.py` — testes HTTP com `TestClient` (200, 422, 503, `/llm/status`);
   exigem `fastapi` e `httpx` e são ignorados se não estiverem instalados.
 
-### Registro de testes com os modelos reais (preencher na sua máquina)
+### Registro de testes com os modelos reais (executado em 03/12/2026)
 
-Rode a API e a página 🧠 (ou `curl`) com as 5 notícias do corpus e anote:
+As 5 notícias de `Data/Raw/noticias_txt/` foram enviadas à API local por `Code/Modeling/registrar_testes_llm.py`
+(Windows 11, CPU de 12 threads, 15,9 GB de RAM, Python 3.13.3, `CONECTA_LLM_OFFLINE` não definido). A evidência completa —
+ambiente, respostas brutas em JSON e a leitura dos resultados — está em **`Docs/Project/registro_testes_llm.md`**
+(gerado pelo script) e o terminal da execução em `Docs/Project/evidencias/tp4_terminal_registro_testes.png`.
 
-| Notícia | Tarefa | Resultado | Tempo (ms) | Avaliação (adequado? erros?) |
-|---|---|---|---|---|
-| 1 | sentimento | | | |
-| 1 | resumo | | | |
-| … | | | | |
+| Notícia | Tarefa | Resultado | Tempo API (ms) | RAM da API (MB) | Avaliação |
+|---|---|---|---|---|---|
+| 1 | sentimento | positivo (0,82) | 48 (1ª chamada: 8 764 ms no total, com carga) | 970 | Plausível; neutro seria defensável |
+| 1 | resumo | título + 1ª frase (40 palavras) | 2 725 (1ª chamada: 6 200 ms no total, com carga) | 1 925 | Parcial: frases coladas sem pontuação; corta o objetivo do evento |
+| 2 | sentimento | positivo (0,79) | 42 | 1 925 | Plausível; neutro seria defensável |
+| 2 | resumo | 36 palavras | 2 932 | 1 928 | Parcial: "1a" sem o "ª" e data sem o ano |
+| 3 | sentimento | positivo (0,87) | 39 | 1 928 | Adequado |
+| 3 | resumo | 28 palavras | 2 027 | 1 910 | Adequado |
+| 4 | sentimento | negativo (0,78) | 36 | 1 897 | Adequado (alerta da ONU) |
+| 4 | resumo | 35 palavras | 2 677 | 1 927 | Adequado; omite o pedido de Guterres |
+| 5 | sentimento | positivo (0,72) | 35 | 1 928 | Plausível; neutro seria defensável |
+| 5 | resumo | 34 palavras | 2 725 | 1 931 | Adequado |
 
-Anote também RAM usada e tempo da 1ª chamada. Essa tabela é a evidência de desempenho
-local que sustenta a justificativa deste documento.
+**Conclusões:** as 10 chamadas retornaram HTTP 200. Em CPU, o sentimento leva ≈ 38 ms e o resumo ≈ 2,6 s; a RAM da
+API estabiliza em ≈ 1,9 GB com os dois modelos e não cresce nas chamadas seguintes. A 1ª chamada de cada tarefa é
+mais lenta (6 a 9 s) porque carrega o modelo. O resumo é praticamente extrativo (compressão de 0,48 a 0,57 em
+textos curtos) e o sentimento tende ao positivo em notícias institucionais; ambos servem como apoio à leitura, não
+como verdade. O `Tempo total` do registro inclui ≈ 2 s de sobrecarga de conexão local que não pertence ao
+modelo (hipótese e como confirmar no próprio registro).
 
 ## 9. Solução de problemas
 

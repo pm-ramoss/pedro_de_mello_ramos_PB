@@ -165,8 +165,9 @@ def test_5xx_tem_uma_nova_tentativa():
 def test_timeout_e_falha_de_rede():
     with pytest.raises(TempoLimiteChatError):
         novo(HttpFalso(requests.Timeout())).responder("educação")
-    with pytest.raises(ProvedorIndisponivelError):
+    with pytest.raises(ProvedorIndisponivelError) as e:
         novo(HttpFalso(requests.ConnectionError("sem rede"))).responder("educação")
+    assert "conexão" in e.value.dica and "CONECTA_GROQ_MODELO" not in e.value.dica
 
 
 def test_resposta_malformada():

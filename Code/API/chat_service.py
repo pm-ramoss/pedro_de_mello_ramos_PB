@@ -414,7 +414,11 @@ class ServicoChat:
                 ultima = TempoLimiteChatError(f"Sem resposta da Groq em {self.timeout_s:.0f}s.")
                 ultima.__cause__ = exc
             except requests.RequestException as exc:
-                ultima = ProvedorIndisponivelError(f"Falha de rede ao chamar a Groq: {exc}")
+                ultima = ProvedorIndisponivelError(
+                    f"Falha de rede ao chamar a Groq: {exc}",
+                    dica="Não foi possível alcançar a Groq. Verifique sua conexão com a internet "
+                         "(ou proxy/firewall) e tente novamente.",
+                )
                 ultima.__cause__ = exc
             else:
                 status = resp.status_code
