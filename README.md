@@ -6,8 +6,8 @@
 
 | Link | URL |
 |---|---|
-| Repositório GitHub | *(preencher)* |
-| App publicado | *(preencher)* |
+| Repositório GitHub | https://github.com/pm-ramoss/pedro_de_mello_ramos_PB |
+| App publicado | https://pedrodemelloramospb-i38yylsybt3mfme7d8a5ag.streamlit.app/ |
 
 ## 1. Visão geral
 
