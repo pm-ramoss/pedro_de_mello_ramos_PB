@@ -17,7 +17,7 @@ entrega.
 | Projetos sociais | `Data/Processed/projetos_sociais.csv` (+ `projetos_enviados.csv`) | 10 registros | Texto curto estruturado (nome, causa, ODS, descrição) |
 | Notícias ESG/Agenda 2030 | `Data/Processed/noticias_processadas.csv`, `Data/Raw/noticias_txt/` | 5 notícias | Texto corrido (título + resumo) |
 | Estatísticas agregadas | `GET /estatisticas` | — | Números por causa/UF/ODS |
-| Corpus unificado | `Data/Processed/corpus_llm.jsonl`, `GET /llm/documentos` | 15 documentos (~940 tokens estimados) | Texto + metadados |
+| Corpus unificado | `Data/Processed/corpus_llm.jsonl`, `GET /llm/documentos` | 25 documentos (~2 057 tokens estimados) | Texto + metadados |
 
 ## 2. Casos de uso e dados que os alimentam
 
@@ -54,7 +54,7 @@ entrega.
 
 ## 5. Riscos e cuidados
 
-- **Corpus pequeno:** 15 documentos servem para validar o pipeline, não para avaliar a
+- **Corpus pequeno:** 25 documentos servem para validar o pipeline, não para avaliar a
   qualidade do modelo; é necessário ampliar a base antes de conclusões.
 - **Alucinação:** em Q&A, o prompt restringe a resposta ao contexto e manda admitir quando
   a informação não existe; isso deve ser testado com perguntas sem resposta nos dados.

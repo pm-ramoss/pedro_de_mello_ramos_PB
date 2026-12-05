@@ -35,7 +35,8 @@ atacá-lo:
   seus próprios projetos — e resolve o risco do TP2 de que os dados enviados se perdiam
   ao fim da sessão.
 - **Selenium** responde a uma limitação medida no TP2: a página de causas do Observatório
-  rendeu só 7 das 15 causas porque parte do conteúdo depende de JavaScript. Ele é usado de
+  rendeu só 7 das 15 causas porque parte do conteúdo depende de JavaScript (na etapa final, o
+  script obteve as 15). Ele é usado de
   forma **restrita e opcional** (um único script), seguindo a orientação de manter a
   simplicidade: o restante da coleta continua em BeautifulSoup/`requests`.
 - A **aplicação multipágina** separa as tarefas de cada tipo de usuário (explorar projetos,
@@ -75,17 +76,17 @@ dado → insight → decisão.
 
 | Indicador | Meta (fim do projeto) | Status no TP3 |
 |---|---|---|
-| Nº de projetos sociais catalogados na base | ≥ 100 projetos | 10 (base curada) + cadastros via API/upload (persistentes) |
-| Nº de ODS cobertos pela base de projetos | ≥ 8 dos 17 ODS | **12 ODS** cobertos (meta atingida) |
-| Cobertura geográfica (UFs representadas) | ≥ 10 estados | 9 UFs |
+| Nº de projetos sociais catalogados na base | ≥ 100 projetos | 20 (10 do TP1 + 10 da etapa final, uma por causa antes descoberta) + cadastros via API/upload (persistentes) |
+| Nº de ODS cobertos pela base de projetos | ≥ 8 dos 17 ODS | **13 ODS** cobertos (meta atingida) |
+| Cobertura geográfica (UFs representadas) | ≥ 10 estados | 10 UFs (meta atingida) |
 | Fontes de dados integradas (API + scraping) | ≥ 3 fontes distintas | 3 fontes externas + API própria do projeto |
 | Disponibilidade da aplicação | App Streamlit funcional, pronto para deploy | Concluído: 7 páginas com menu de navegação; modo contingência sem API |
 | Qualidade dos dados (registros sem valores essenciais faltantes) | ≥ 90% dos registros completos | 100% na base curada; `POST /projetos` valida UF, link e tamanhos |
 | **(novo)** Endpoints da API documentados e testados | ≥ 2 rotas (GET e POST) | 7 rotas (6 GET + 1 POST), documentação em `/docs` e em `Docs/API/` |
-| **(novo)** Corpus preparado para LLMs | Documentos texto + metadados | 15 documentos (10 projetos + 5 notícias) em `corpus_llm.jsonl` |
+| **(novo)** Corpus preparado para LLMs | Documentos texto + metadados | 25 documentos (20 projetos + 5 notícias) em `corpus_llm.jsonl` |
 | **(novo — TP4)** Integração com LLM local | ≥ 1 tarefa de PLN via FastAPI, sem nuvem | 2 tarefas (resumo e sentimento) em `POST /processar_texto`; modelos justificados em `Docs/Project/escolha_modelo_llm.md` |
 | **(novo — TP4)** Robustez da API | Erros HTTP específicos e respostas validadas | 422/500/503/504 padronizados + Response Models; 12 testes automatizados do serviço |
-| **(novo — TP5)** Assistente com memória conversacional | Responder em PT-BR com base nos dados, citando fontes e lembrando perguntas anteriores | `POST /chat` com sessão, memória em duas camadas (6 trocas + resumo) e fontes por resposta; qualidade das respostas com a Groq real **a medir** (`Docs/Project/model_report.md`, seção 5.2) |
+| **(novo — TP5)** Assistente com memória conversacional | Responder em PT-BR com base nos dados, citando fontes e lembrando perguntas anteriores | `POST /chat` com sessão, memória em duas camadas (6 trocas + resumo) e fontes por resposta; qualidade medida com a Groq real em 03/12/2026: roteiro T1–T10 com 7 aprovados e 3 parciais (T2, T9, T10), na base de 10 projetos; reteste na base ampliada pendente (`Docs/Project/model_report.md`, seção 5.2) |
 | **(novo — TP5)** Qualidade da recuperação (RAG) | Documento esperado no top-3 em ≥ 90 % das perguntas de teste | Hit@3 = 1,00 em 12 perguntas (conjunto pequeno e escrito pelo autor: indica que o pipeline funciona, não que generaliza) |
 | **(novo — TP5)** Dashboard final | Ciclo de dados + indicadores + achados + chat em uma tela | Página 📈 com 3 abas; achados calculados em Python e leitura executiva com LLM |
 | **(novo — TP5)** Cobertura de testes | Lógica do chat testada sem rede | 34 testes novos sem rede (chat, memória, erros, insights, recuperação) + 6 testes das rotas HTTP, executados quando `fastapi`/`httpx` estão instalados |
@@ -235,7 +236,7 @@ solução também instrumentaliza decisões que favorecem o ODS 10.
   existentes, e reaproveita o parser testado do TP2.
 - **Risco (novo no TP4):** o modelo local pode falhar ao carregar (falta de RAM/disco, sem internet no primeiro download) → mitigação: erro 503 explicativo, `GET /llm/status`, modo offline após `baixar_modelos.py` e app que continua funcionando sem o LLM.
 - **Risco (novo no TP4):** qualidade limitada de modelos pequenos (resumos podem omitir fatos; sentimento de notícias tende ao neutro) → mitigação: a API devolve texto de entrada e pontuações para conferência; avaliação com dados rotulados na etapa final.
-- **Risco (persiste no TP5):** a base tem só 10 projetos e 5 notícias, o que limita a
+- **Risco (persiste no TP5):** a base tem só 20 projetos e 5 notícias, o que limita a
   qualidade dos testes e a generalização dos achados → mitigação: achados rotulados como
   "amostra", ressalva automática no dashboard e ampliação da coleta como próximo passo.
 - **Risco (novo no TP5) — alucinação do LLM:** o modelo pode afirmar algo que não está nos
@@ -271,7 +272,7 @@ modelos adequados a cada tarefa e prompts que limitam o modelo ao que é verific
    cita ids, admite quando não sabe, ignora instruções vindas de textos coletados e responde
    no formato esperado (few-shot). A separação entre **cálculo** (Python calcula os achados) e
    **redação** (o LLM os explica) evita números inventados.
-4. **O ciclo fecha em decisão.** O dashboard mostra onde há lacunas (ODS 9, 13, 14, 16 e 17;
+4. **O ciclo fecha em decisão.** O dashboard mostra onde há lacunas (ODS 9, 13, 14 e 17;
    Centro-Oeste sem projeto; ODS 17 com notícias e sem projetos) e o assistente permite
    investigar cada lacuna — informação acionável para quem decide onde apoiar (**ODS 17** e **ODS 10**).
 

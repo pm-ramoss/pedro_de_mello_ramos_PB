@@ -6,7 +6,7 @@
 
 | Link | URL |
 |---|---|
-| Repositório GitHub | https://github.com/pm-ramoss/pedro_de_mello_ramos_PB |
+| Repositório GitHub | *(preencher)* |
 | App publicado | *(preencher)* |
 
 ## 1. Visão geral
@@ -72,7 +72,8 @@ O projeto segue o **TDSP** (Microsoft) com o **CRISP-DM** como referencial metod
 │       ├── prompts_llm.py                  # prompts-base (TP3)
 │       ├── baixar_modelos.py               # download dos modelos HF — TP4
 │       ├── prompts_chat.py                 # novo — engenharia de prompts do chat — TP5
-│       └── avaliar_recuperacao.py          # novo — avaliação offline da recuperação — TP5
+│       ├── avaliar_recuperacao.py          # novo — avaliação offline da recuperação — TP5
+│       └── registrar_testes_llm.py         # novo — evidência de execução dos modelos locais (TP4)
 ├── Data/
 │   ├── Raw/                            # Dados brutos coletados
 │   └── Processed/                      # CSVs tratados + corpus_llm.jsonl (TP3)
@@ -177,7 +178,7 @@ curl -X POST http://localhost:8000/projetos -H "Content-Type: application/json" 
 - `scraping_observatorio.py`, `scraping_causas_sociais.py`, `scraping_noticias_esg.py` —
   Web Scraping estático (BeautifulSoup) de projetos, causas e notícias.
 - `scraping_dinamico_selenium.py` — **opcional**: renderiza com Chrome headless a página de
-  causas do Observatório (no scraping estático saíram 7 de 15). Requer Selenium + Chrome.
+  causas do Observatório (no scraping estático saíram 7 de 15; o Selenium obteve as 15, em `Data/Raw/causas_observatorio_dinamico.csv`). Requer Selenium + Chrome.
   Justificativa e limites em `Docs/DataReport/data_summary_report.md` (seção 4).
 - `preparar_dados.py` — limpa e padroniza projetos e notícias.
 - `gerar_nuvem_palavras.py` — nuvem de palavras e estatísticas de texto.
@@ -220,8 +221,8 @@ pergunta ─► recuperação BM25 (corpus dos dados coletados) ─► prompt [r
 - **Funciona com ou sem a API:** sem ela, o app chama o serviço no próprio processo.
 - **Erros claros:** 422/429/502/503/504 com `dica`; falha do LLM não altera a memória; a chave nunca é exposta.
 - **Avaliação:** `python Code/Modeling/avaliar_recuperacao.py` (Hit@k e MRR da recuperação, offline) e roteiro
-  T1–T10 com a Groq real em `Docs/Project/model_report.md` (a preencher após rodar com sua chave).
-- **Limitações:** base pequena (10 projetos, 5 notícias); memória só em RAM; pergunta e documentos vão à Groq.
+  T1–T10 com a Groq real em `Docs/Project/model_report.md` (executado em 03/12/2026; resultados e limitações no próprio relatório).
+- **Limitações:** base pequena (20 projetos, 5 notícias); memória só em RAM; pergunta e documentos vão à Groq.
 
 ## 9. Testes manuais sugeridos (checklist)
 
@@ -234,7 +235,7 @@ pergunta ─► recuperação BM25 (corpus dos dados coletados) ─► prompt [r
    e que `Data/Processed/projetos_enviados.csv` foi criado.
 6. Em **Preparação para LLMs**, baixe o JSONL e confira os documentos.
 7. `POST /processar_texto` com `tarefa=sentimento` retorna 200 e `resultado.rotulo`; com `tarefa=resumo` e texto curto, 422; sem os modelos instalados/baixados, 503 com `dica`.
-8. Na página 🧠, processe um texto e confira `tempo_ms`; preencha a tabela de testes de `Docs/Project/escolha_modelo_llm.md` (seção 8).
+8. Na página 🧠, processe um texto e confira `tempo_ms`. Com a API no ar e os modelos baixados, rode `python Code/Modeling/registrar_testes_llm.py` (gera `Docs/Project/registro_testes_llm.md`; resultados na seção 8 de `Docs/Project/escolha_modelo_llm.md`).
 9. **(TP5)** `pytest tests -q` passa (os testes de rotas HTTP só rodam com `fastapi` e `httpx` instalados).
 10. **(TP5)** Sem `GROQ_API_KEY`, a aba 3 do Dashboard Final mostra o aviso e `POST /chat` retorna 503 com `dica`.
 11. **(TP5)** Com a chave: pergunte "Quais projetos de educação existem?" e depois "E algum deles fica em São Paulo?";

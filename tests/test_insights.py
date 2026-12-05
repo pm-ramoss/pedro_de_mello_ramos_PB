@@ -39,4 +39,4 @@ def test_base_vazia():
 def test_com_dados_reais_do_projeto():
     achados = ins.calcular_achados(repo.estatisticas())
     lacuna = next(a for a in achados if a["id"] == "lacuna_ods")
-    assert lacuna["titulo"].startswith("12 de 17 ODS")
+    assert lacuna["titulo"].startswith("13 de 17 ODS")

@@ -24,13 +24,41 @@ usados ao longo de todo o ciclo, da coleta ao insight gerado por IA.
 
 | Dataset | Arquivo | Registros | Colunas essenciais sem valores faltantes | Observações |
 |---|---|---|---|---|
-| Projetos sociais (base curada) | `Data/Processed/projetos_sociais.csv` | 10 | 100% (`nome_projeto`, `causa`, `uf`) | Herdado da amostra do TP1; usado como entrada de teste do pipeline `preparar_dados.py` enquanto a coleta em produção do Observatório/Conecta Brasil (com classificação por ODS) não está automatizada — ver Riscos no Project Charter. |
+| Projetos sociais (base curada) | `Data/Processed/projetos_sociais.csv` | 20 (10 do TP1 + 10 da etapa final) | 100% (`nome_projeto`, `causa`, `uf`) | Os 10 primeiros vêm da amostra do TP1 e servem de entrada do pipeline `preparar_dados.py`. Os 10 acrescentados na etapa final (um por causa das 15 ainda sem cobertura) são organizações reais, **pesquisadas manualmente na web** (não coletadas por scraping); cada linha traz a `fonte` e o `link` consultados. Mapeamento causa → projeto na seção 2.1. |
 | Causas sociais (scraping) | `Data/Raw/causas_observatorio.csv` | 7 de 15 esperadas | 100% | A página do Observatório limita a exibição inicial da lista numerada; os 7 primeiros itens foram extraídos com sucesso. O script cai em lista de contingência (`CAUSAS_FALLBACK`) caso a página fique indisponível. |
 | Notícias ESG/ODS (scraping) | `Data/Raw/noticias_esg_ods.csv` + `Data/Raw/noticias_txt/*.txt` | 5 | 100% (`titulo`, `resumo`, `url`) | Coletadas de 5 fontes distintas; corpus de texto usado para nuvem de palavras tem 321 palavras (196 únicas). |
 | Notícias processadas | `Data/Processed/noticias_processadas.csv` | 5 | 100% | Gerado por `preparar_dados.py noticias`, com deduplicação por `titulo`+`url` e normalização de data. |
 | Projetos enviados via API/upload **(TP3)** | `Data/Processed/projetos_enviados.csv` | 0 na entrega (arquivo criado no primeiro `POST`) | 100% por construção | O schema Pydantic exige nome, organização, causa e UF válida; link, se informado, deve ser http(s); duplicados (nome + link) retornam 409. |
-| Corpus para LLMs **(TP3)** | `Data/Processed/corpus_llm.jsonl` | 15 documentos (10 projetos + 5 notícias), ≈ 940 tokens estimados | 100% | Estimativa de ~4 caracteres/token (aproximação; depende do tokenizador). Corpus pequeno: suficiente para testar pipelines, não para avaliar qualidade de modelos. |
-| Causas (scraping dinâmico) **(TP3)** | `Data/Raw/causas_observatorio_dinamico.csv` | **não gerado nesta entrega** | — | O script foi implementado e é opcional; requer Selenium + Chrome e acesso à internet. A execução e o resultado serão registrados aqui quando realizados. |
+| Corpus para LLMs **(TP3)** | `Data/Processed/corpus_llm.jsonl` | 25 documentos (20 projetos + 5 notícias), ≈ 2 057 tokens estimados | 100% | Estimativa de ~4 caracteres/token (aproximação; depende do tokenizador). Corpus pequeno: suficiente para testar pipelines, não para avaliar qualidade de modelos. |
+| Causas (scraping dinâmico) **(TP3)** | `Data/Raw/causas_observatorio_dinamico.csv` | **15 de 15** (executado em 03/12/2026) | 100% | O Selenium obteve as 15 causas que o scraping estático não alcançou (7). A execução devolveu 16 linhas: a 1ª era um bloco com a lista inteira concatenada e deslocava a numeração; foi removida, a ordem refeita de 1 a 15 e `extrair_causas` ganhou um filtro para ignorar esse bloco (testado em HTML sintético; não reexecutado no site). |
+
+### 2.1 Uso das 15 causas na ampliação da base
+
+As 15 causas de `Data/Raw/causas_observatorio_dinamico.csv` orientaram a ampliação: cada causa sem projeto
+recebeu um. Os projetos novos usam o **nome exato da causa** na coluna `causa`; os 10 do TP1 mantêm os
+rótulos antigos (por isso a base tem 18 valores distintos de `causa`).
+
+| # | Causa (taxonomia do Observatório) | Projeto(s) na base |
+|---|---|---|
+| 1 | Combate ao abuso infantil e apoio às vítimas | Programa Na Mão Certa (Childhood Brasil) — **novo** |
+| 2 | Educação de crianças e jovens | Escola de Robótica Comunitária; Alfabetização de Jovens e Adultos (TP1) |
+| 3 | Crianças desaparecidas | Rede de apoio a famílias de desaparecidos (Mães da Sé) — **novo** |
+| 4 | Apoio a mulheres vítimas de violência | Formação de multiplicadoras contra a violência doméstica (Instituto Maria da Penha) — **novo** |
+| 5 | Empoderamento feminino | Mulheres na Tecnologia (TP1) |
+| 6 | Combate à desigualdade racial | Geledés – Instituto da Mulher Negra — **novo** |
+| 7 | Apoio a pessoas em situação de rua | Vila Reencontro (AVSI Brasil) — **novo** |
+| 8 | Combate à pobreza | Renda Extra para Artesãs (TP1) |
+| 9 | Inclusão de refugiados | Abraço Cultural (Adus e Atados) — **novo** |
+| 10 | Inclusão de pessoas com deficiência | Serviço de Apoio à Inclusão e cursos profissionalizantes (Fundação Dorina Nowill) — **novo** |
+| 11 | Apoio a dependentes químicos | Comunidade terapêutica Fazenda da Esperança — **novo** |
+| 12 | Acolhimento e melhora da qualidade de vida de idosos | Inclusão Digital na Terceira Idade (TP1) |
+| 13 | Defesa dos direitos indígenas | Hutukara Associação Yanomami — **novo** |
+| 14 | Preservação do meio ambiente | Horta Urbana Sustentável; Reciclagem Solidária (TP1) |
+| 15 | Ajuda a animais abandonados | Abrigos e feiras de adoção Cão Sem Dono — **novo** |
+
+Os projetos de Saneamento, Saúde e Energia do TP1 não correspondem a nenhuma das 15 causas e foram mantidos.
+Os ODS dos projetos novos são atribuídos pelo autor a partir da descrição; para animais abandonados não há meta
+de ODS específica e o vínculo com o ODS 15 é por analogia.
 
 ## 3. Amostra utilizada na aplicação
 
@@ -71,7 +99,8 @@ O enunciado do TP3 pede avaliar se o Selenium é realmente necessário. Decisão
   `requests` + BeautifulSoup, pois o HTML relevante já vem na resposta inicial.
 - **Onde se justifica:** a lista de causas do Observatório mostrou-se incompleta (7 de 15)
   no scraping estático. O Selenium foi adotado apenas para essa página, em um script
-  isolado que reaproveita o parser do TP2.
+  isolado que reaproveita o parser do TP2. **Resultado:** executado em 03/12/2026, obteve as
+  15 causas (seção 2).
 - **Custo:** exige Chrome instalado e é mais lento/frágil — por isso o app **não depende**
   dele e a taxonomia continua protegida pela lista de contingência (`CAUSAS_FALLBACK`).
 
@@ -97,8 +126,8 @@ O enunciado do TP3 pede avaliar se o Selenium é realmente necessário. Decisão
 - Dados cadastrados via API/upload persistente ficam em arquivo CSV local; em hospedagens
   com disco efêmero eles podem ser perdidos em reinícios. Um banco de dados é a evolução
   natural. Registros marcados "apenas sessão" continuam vivendo só em `st.session_state`.
-- A base de projetos ainda é pequena (10 registros curados): números como "12 ODS" e
-  "9 UFs" descrevem essa amostra, não o universo de projetos sociais do país.
+- A base de projetos ainda é pequena (20 registros curados): números como "13 ODS" e
+  "10 UFs" descrevem essa amostra, não o universo de projetos sociais do país.
 - Uso de licença/termos de uso de cada fonte deve ser respeitado; os dados são coletados
   para fins acadêmicos e não comerciais.
 
@@ -108,12 +137,12 @@ O enunciado do TP3 pede avaliar se o Selenium é realmente necessário. Decisão
 
 | Fonte | Coleta (script) | Dado bruto | Preparação | Dado processado | Onde é usado |
 |---|---|---|---|---|---|
-| Observatório do Terceiro Setor (projetos) | `scraping_observatorio.py` (BeautifulSoup) | `Data/Raw/projetos_observatorio.csv` (10) | `preparar_dados.py` | `Data/Processed/projetos_sociais.csv` (10) | API `/projetos`, páginas Projetos/Estatísticas, corpus, chat, achados |
-| Observatório (causas) | `scraping_causas_sociais.py`; `scraping_dinamico_selenium.py` (opcional) | `Data/Raw/causas_observatorio.csv` (7 de 15) | taxonomia de causas | — | Padronização de causas |
+| Observatório do Terceiro Setor (projetos) | `scraping_observatorio.py` (BeautifulSoup) | `Data/Raw/projetos_observatorio.csv` (20) | `preparar_dados.py` | `Data/Processed/projetos_sociais.csv` (20) | API `/projetos`, páginas Projetos/Estatísticas, corpus, chat, achados |
+| Observatório (causas) | `scraping_causas_sociais.py`; `scraping_dinamico_selenium.py` (opcional) | `Data/Raw/causas_observatorio.csv` (7 de 15); `causas_observatorio_dinamico.csv` (15 de 15) | taxonomia de causas | — | Padronização de causas |
 | Portais de notícias ESG/ODS | `scraping_noticias_esg.py` | `Data/Raw/noticias_esg_ods.csv` (5) + `noticias_txt/` (5) | `preparar_dados.py noticias` (dedup, datas) | `Data/Processed/noticias_processadas.csv` (5) | Página Notícias, nuvem de palavras, sentimento (TP4), corpus, chat |
 | API do IBGE | `coleta_ibge.py` | indicadores por UF/município | cruzamento por localização (futuro) | — | Contexto regional (ODS 10) |
 | Usuários (formulário/upload/API) | `POST /projetos` | — | validação Pydantic | `projetos_enviados.csv` | Mesmos usos dos projetos curados |
-| **Corpus (TP3)** | `preparar_corpus_llm.py` | projetos + notícias processados | texto + metadados + id estável | `corpus_llm.jsonl` (15 documentos, ≈ 940 tokens) | **RAG do Assistente ESG** e página Preparação para LLMs |
+| **Corpus (TP3)** | `preparar_corpus_llm.py` | projetos + notícias processados | texto + metadados + id estável | `corpus_llm.jsonl` (25 documentos, ≈ 2 057 tokens) | **RAG do Assistente ESG** e página Preparação para LLMs |
 | **Estatísticas (TP3)** | `repositorio.estatisticas()` | projetos + notícias | contagens por causa/UF/ODS | `GET /estatisticas` | Dashboard, bloco `<indicadores>` do prompt, achados |
 
 ### 7.2 Como cada dado alimenta a IA
@@ -136,11 +165,11 @@ O enunciado do TP3 pede avaliar se o Selenium é realmente necessário. Decisão
 
 | Verificação | Resultado |
 |---|---|
-| Campos essenciais (nome, causa, UF) nos projetos | 100 % (10/10) |
-| Documentos com id estável e link da fonte | 15/15 |
+| Campos essenciais (nome, causa, UF) nos projetos | 100 % (20/20) |
+| Documentos com id estável e link da fonte | 25/25 |
 | Notícias duplicadas | 0 (deduplicação por título + URL) |
-| Cobertura de ODS pelos projetos | 12 de 17 (sem: 9, 13, 14, 16, 17) |
-| Cobertura de UFs | 9 de 27; Centro-Oeste sem projetos |
+| Cobertura de ODS pelos projetos | 13 de 17 (sem: 9, 13, 14, 17) |
+| Cobertura de UFs | 10 de 27; SP concentra 10 de 20 projetos; Centro-Oeste sem projetos |
 | Recuperação sobre o corpus (offline) | Hit@3 = 1,00 em 12 perguntas (`avaliar_recuperacao.py`) |
 
 ### 7.4 Dados novos gerados no TP5
@@ -153,7 +182,7 @@ O enunciado do TP3 pede avaliar se o Selenium é realmente necessário. Decisão
 
 ### 7.5 Limitações específicas do TP5
 
-- O corpus é minúsculo (15 documentos): o chat funciona como prova de conceito do ciclo; a
+- O corpus é pequeno (25 documentos): o chat funciona como prova de conceito do ciclo; a
   qualidade das respostas com bases maiores não foi avaliada.
 - Os achados regionais e por ODS descrevem a **amostra curada**, não o universo de projetos do país.
 - Pergunta e documentos recuperados são enviados à Groq; os dados do corpus são públicos, mas

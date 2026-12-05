@@ -35,31 +35,31 @@ maior para decidir algo com sentido.
 
 | Indicador | Meta | Resultado final | Situação |
 |---|---|---|---|
-| Projetos catalogados | ≥ 100 | 10 curados + cadastros via API/upload | **Não atingida** (limitação de escala da coleta) |
-| ODS cobertos | ≥ 8 | 12 de 17 | Atingida |
-| UFs representadas | ≥ 10 | 9 | **Não atingida** (quase) |
+| Projetos catalogados | ≥ 100 | 20 curados + cadastros via API/upload | **Não atingida** (limitação de escala da coleta) |
+| ODS cobertos | ≥ 8 | 13 de 17 | Atingida |
+| UFs representadas | ≥ 10 | 10 | Atingida |
 | Fontes integradas | ≥ 3 | 3 externas + API própria | Atingida |
 | App funcional e pronto para deploy | — | Multipágina, com contingência sem API | Atingida (URL pública: ver seção 7) |
 | Qualidade dos dados | ≥ 90 % completos | 100 % na base curada | Atingida |
 | Rotas documentadas | ≥ 2 (GET e POST) | 14 rotas | Atingida |
 | LLM integrado | ≥ 1 tarefa | Resumo, sentimento (local) e chat com memória (Groq) | Atingida |
 | (novo) Recuperação do chat | Documento certo no top-3 | Hit@3 = 1,00 em 12 perguntas (conjunto pequeno, do autor) | Atingida, com ressalva |
-| (novo) Qualidade das respostas do LLM | Roteiro T1–T10 aprovado | **A preencher** após rodar com a chave (`Docs/Project/model_report.md`, seção 5.2) | Pendente |
+| (novo) Qualidade das respostas do LLM | Roteiro T1–T10 aprovado | Executado em 03/12/2026 na base de 10 projetos: 7 aprovados e 3 parciais (T2, T9, T10); reteste na base ampliada pendente (`Docs/Project/model_report.md`, seção 5.2) | Atingida, com ressalvas |
 
 ## 4.1 O que os dados mostram (achados do dashboard)
 
-Calculados por `Code/API/insights.py` sobre a base atual (10 projetos, 5 notícias):
+Calculados por `Code/API/insights.py` sobre a base atual (20 projetos, 5 notícias):
 
-- 12 de 17 ODS têm projeto; **sem cobertura: 9, 13, 14, 16 e 17**.
+- 13 de 17 ODS têm projeto; **sem cobertura: 9, 13, 14 e 17**.
 - O **ODS 17** — o ODS principal do próprio projeto — tem 3 notícias e nenhum projeto catalogado.
-- **Centro-Oeste sem projetos**; Norte com 1 de 7 UFs e Nordeste com 4 de 9 (relevante ao ODS 10).
-- 9 de 27 UFs cobertas; SP e as causas *Educação* e *Meio Ambiente* lideram, cada uma com 2 projetos.
+- **Centro-Oeste sem projetos**; Norte com 2 de 7 UFs e Nordeste com 4 de 9 (relevante ao ODS 10).
+- 10 de 27 UFs cobertas; SP concentra 10 de 20 projetos (50%); entre 18 causas, *Educação* e *Meio Ambiente* lideram, com 2 projetos cada.
 - Todos esses números descrevem a **amostra curada**, não o universo de projetos do Brasil.
 
 ## 5. Limitações conhecidas
 
-1. Base pequena (10 projetos, 5 notícias): conclusões são ilustrativas.
-2. Qualidade das respostas do LLM ainda não medida com a Groq real (depende da chave do autor).
+1. Base pequena (20 projetos, 5 notícias): conclusões são ilustrativas.
+2. Qualidade das respostas do LLM medida com a Groq real em um roteiro de 10 testes (7 aprovados, 3 parciais); as falhas conhecidas (referência imprecisa no T2 e atribuição indevida ao usuário no T9) estão em `Docs/Project/model_report.md`, seção 6.
 3. Memória das conversas só em RAM; reiniciar a API apaga as sessões.
 4. Recuperação lexical (BM25) não entende sinônimos.
 5. Dados do chat saem para a Groq (públicos, mas ver aviso sobre `POST /projetos`).

@@ -17,7 +17,7 @@ cujo comportamento é controlado por engenharia de prompts.
 
 | Componente | Implementação | Papel |
 |---|---|---|
-| Corpus | `repositorio.montar_documentos_llm()` (15 documentos: 10 projetos + 5 notícias) | Conhecimento do assistente |
+| Corpus | `repositorio.montar_documentos_llm()` (25 documentos: 20 projetos + 5 notícias) | Conhecimento do assistente |
 | Recuperação | `chat_service.Recuperador` — BM25 (k1=1,5; b=0,75), sem acento, radical de 6 letras, stopwords PT, nome de estado → sigla, título com peso 2× | Escolhe até 4 documentos por pergunta |
 | Reescrita pela memória | `_consulta_de_recuperacao` | Perguntas curtas (< 4 termos) herdam a pergunta anterior na busca |
 | LLM | **Groq** `openai/gpt-oss-120b` (configurável em `CONECTA_GROQ_MODELO`), `temperature=0,2` | Redige a resposta |
@@ -79,7 +79,7 @@ resposta, escritas pelo autor (detalhe em `Docs/Project/avaliacao_recuperacao.cs
 | MRR | 1,00 |
 | Abstenção em perguntas sem resposta (nenhum documento recuperado) | 0,50 (1/2) |
 
-**Leitura honesta:** a base tem só 15 documentos e o conjunto foi escrito pelo próprio autor
+**Leitura honesta:** a base tem só 25 documentos (20 projetos e 5 notícias; avaliação refeita após a ampliação, com o mesmo resultado) e o conjunto foi escrito pelo próprio autor
 conhecendo os dados e durante o ajuste das stopwords/radicais; o resultado prova que o
 pipeline funciona, **não** que a busca generalize. Na pergunta sem resposta que recuperou
 documentos ("telefone da Associação Sol para Todos"), a recuperação casou palavras comuns
@@ -89,7 +89,7 @@ verificado no teste 5.2 (T6).
 ### 5.2 Conversa com a Groq real — roteiro de teste (executado em 03/12/2026)
 
 > Executado no app com `GROQ_API_KEY` válida (modelo `openai/gpt-oss-120b`), em **uma única
-> conversa**, sobre a base de 10 projetos e 5 notícias. Respostas resumidas; nenhuma foi inventada.
+> conversa**, sobre a base de 10 projetos e 5 notícias (a base atual tem 20 projetos: reteste pendente; T1 e T4 mudam). Respostas resumidas; nenhuma foi inventada.
 > O roteiro foi executado três vezes (a 1ª completa; as demais para o T3 após ajustes no prompt). A tabela mostra o resultado com o **prompt final**; o T10 não foi repetido (ver pendência).
 
 | # | Pergunta (mesma conversa) | O que deve acontecer | Resposta obtida / fontes | tempo · tokens | OK? |
@@ -149,7 +149,7 @@ um dublê, então os testes provam a **lógica**, não a **qualidade das respost
   fontes recuperadas e o usuário pode abri-las.
 - **Recuperação lexical:** BM25 não entende sinônimos ("moradia" × "habitação"); com corpora
   maiores, trocar por embeddings.
-- **Corpus pequeno** (15 documentos): permite validar o ciclo, não generalizar conclusões.
+- **Corpus pequeno** (25 documentos): permite validar o ciclo, não generalizar conclusões.
 - **Memória em RAM:** reiniciar a API apaga as sessões (o histórico da tela permanece no
   navegador até a página ser recarregada).
 - **Dados enviados a terceiros:** pergunta e documentos recuperados vão à Groq. Os dados do

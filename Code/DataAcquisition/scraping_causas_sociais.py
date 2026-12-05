@@ -24,6 +24,7 @@ Observação:
 import argparse
 import csv
 import datetime as dt
+import re
 import sys
 from pathlib import Path
 
@@ -74,6 +75,10 @@ def extrair_causas(soup: BeautifulSoup) -> list[str]:
     for li in bloco.find_all(["li", "p"]):
         texto = li.get_text(strip=True)
         # Filtra linhas no padrão "<número> – <causa>" ou "<número>. <causa>"
+        # Ignora o bloco que reúne a lista inteira ("1 – A2 – B3 – C…"): ele duplicaria a 1ª causa
+        # e deslocaria a numeração (visto na execução do Selenium: 16 itens em vez de 15).
+        if len(re.findall(r"\d+\s*[–-]\s*\D", texto)) > 1:
+            continue
         if texto and texto[0].isdigit() and ("–" in texto or "-" in texto or "." in texto):
             causa = texto.split("–", 1)[-1].split("-", 1)[-1].split(".", 1)[-1].strip()
             if causa:

@@ -39,11 +39,11 @@ projetos sociais para facilitar doação, patrocínio e voluntariado?*
 
 ## 4. Dados reais e insights gerados (2 min)
 
-Mostrar a aba **2 · Indicadores e achados** (números da base atual: 10 projetos, 5 notícias):
+Mostrar a aba **2 · Indicadores e achados** (números da base atual: 20 projetos, 5 notícias):
 
-- 12 de 17 ODS cobertos; **sem projeto: 9, 13, 14, 16 e 17**.
+- 13 de 17 ODS cobertos; **sem projeto: 9, 13, 14 e 17**.
 - O **ODS 17**, que é o ODS principal do projeto, aparece em 3 notícias e em **nenhum** projeto.
-- **Centro-Oeste sem projetos**; Norte com 1 de 7 UFs; Nordeste com 4 de 9.
+- **Centro-Oeste sem projetos**; Norte com 2 de 7 UFs; Nordeste com 4 de 9; SP concentra 50% dos projetos.
 - *Recomendação gerada:* priorizar coleta/cadastro de OSCs nessas lacunas e usar os filtros
   por região para direcionar apoio a territórios descobertos (ODS 10).
 - **Ressalva dita em voz alta:** é uma amostra curada; os achados descrevem a amostra, não o país.
@@ -83,5 +83,5 @@ ODS: **17** (principal), **10** (secundário), além dos 12 ODS dos projetos cat
 | Como evita que o LLM invente? | Contexto recuperado + regra "só use o contexto" + citação por id + recusa explícita; recuperação avaliada (Hit@3 = 1,00 em 12 perguntas, conjunto pequeno) |
 | A memória cresce sem limite? | Não: 6 trocas literais + resumo; a memória só muda se a chamada ao LLM der certo |
 | E se a Groq cair ou a chave faltar? | Erros 503/429/502/504 com dica; o restante do dashboard funciona; histórico preservado |
-| Por que BM25 e não embeddings? | Corpus de 15 documentos, sem dependências pesadas e explicável; embeddings são o próximo passo |
+| Por que BM25 e não embeddings? | Corpus de 25 documentos, sem dependências pesadas e explicável; embeddings são o próximo passo |
 | Qual a maior limitação? | Base pequena e qualidade do LLM ainda não medida com amostra grande |
