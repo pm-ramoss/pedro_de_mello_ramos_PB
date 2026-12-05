@@ -140,6 +140,18 @@ def normalizar(texto: str) -> str:
     return sem_acento.lower()
 
 
+# Palavras que apontam para o turno anterior ("algum deles fica em SP?", "esse projeto").
+REFERENCIAS = frozenset(
+    "dele dela deles delas desse dessa desses dessas neste nesta nesse nessa esse essa esses essas".split()
+)
+_ID_CITADO = re.compile(r"(?:projeto|noticia)-[0-9a-f]+")
+
+
+def tem_referencia(texto: str) -> bool:
+    """True se a pergunta se refere ao que foi dito antes (pronome/demonstrativo)."""
+    return bool(REFERENCIAS & set(re.findall(r"[a-z]+", normalizar(texto))))
+
+
 def tokenizar(texto: str, expandir_ufs: bool = False) -> list[str]:
     """Minúsculas, sem acento, sem stopwords e com radical aproximado (6 primeiras letras)."""
     base = normalizar(texto)
@@ -220,6 +232,13 @@ class MemoriaConversacional:
 
     def adicionar(self, pergunta: str, resposta: str) -> None:
         self.trocas.append((pergunta, resposta))
+
+    def ids_citados_na_ultima_resposta(self) -> list[str]:
+        """Ids [projeto-…]/[noticia-…] citados na última resposta (aceita [ ], 【 】 e hífen não separável)."""
+        if not self.trocas:
+            return []
+        texto = self.trocas[-1][1].replace("\u2011", "-")
+        return list(dict.fromkeys(_ID_CITADO.findall(texto)))
 
     def bloco_para_resumir(self) -> list[tuple[str, str]]:
         """
@@ -359,9 +378,24 @@ class ServicoChat:
         consulta de busca inclui a pergunta anterior — é aqui que a memória melhora a recuperação.
         """
         anterior = memoria.ultima_pergunta()
-        if anterior and len(tokenizar(pergunta)) < 4:
+        if anterior and (len(tokenizar(pergunta)) < 4 or tem_referencia(pergunta)):
             return f"{anterior} {pergunta}"
         return pergunta
+
+    def _incluir_citados_anteriores(
+        self, achados: list[tuple[dict, float]], pergunta: str, memoria: MemoriaConversacional, k: int
+    ) -> list[tuple[dict, float]]:
+        """
+        "Algum deles…?" refere-se aos projetos citados na resposta anterior. Como a busca é lexical,
+        eles podem não voltar sozinhos; então entram primeiro no contexto (sem estourar k, salvo os próprios citados).
+        """
+        if not tem_referencia(pergunta):
+            return achados
+        por_id = {d["id"]: d for d in self._fonte_documentos()}
+        anteriores = [(por_id[i], 0.0) for i in memoria.ids_citados_na_ultima_resposta() if i in por_id][:k]
+        ids = {d["id"] for d, _ in anteriores}
+        restantes = [(d, sc) for d, sc in achados if d["id"] not in ids]
+        return (anteriores + restantes)[: max(k, len(anteriores))]
 
     @staticmethod
     def _formatar_contexto(achados: list[tuple[dict, float]]) -> str:
@@ -481,6 +515,7 @@ class ServicoChat:
         with sessao.lock:
             memoria = sessao.memoria
             achados = self._recuperar(self._consulta_de_recuperacao(mensagem, memoria), k)
+            achados = self._incluir_citados_anteriores(achados, mensagem, memoria, k)
             sistema = pc.PROMPT_SISTEMA + "\n" + self._formatar_indicadores(self._fonte_estatisticas())
             mensagens: list[dict] = [{"role": "system", "content": sistema}]
             if memoria.resumo:

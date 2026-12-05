@@ -282,6 +282,9 @@ def test_tokenizador_rapido_falha_e_o_lento_resolve(monkeypatch):
 
 def test_tokenizador_falha_nos_dois_caminhos_traz_dica_de_protobuf(monkeypatch):
     _tf_com_tokenizador(monkeypatch, falha_rapido=True, falha_lento=True)
+    # 3º contorno também falha (isola o teste: com sentencepiece e o modelo em cache, ele resolveria de verdade)
+    def sem_sentencepiece(modelo): raise ImportError("sentencepiece")
+    monkeypatch.setattr(ls._TokenizadorSentencePiece, "carregar", staticmethod(sem_sentencepiece))
     with pytest.raises(ModeloIndisponivelError) as e:
         ls.criar_pipeline_hf("resumo", "recogna-nlp/ptt5-base-summ")
     assert "spiece.model" in str(e.value)                 # mantém o erro original

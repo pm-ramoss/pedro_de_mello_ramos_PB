@@ -8,7 +8,7 @@ from helpers_chat import DOCS, STATS, HttpFalso, RespostaFalsa
 from chat_service import (
     ChaveAusenteError, ChaveInvalidaError, EntradaChatInvalidaError, LimiteTaxaError,
     MemoriaConversacional, ProvedorIndisponivelError, Recuperador, ServicoChat,
-    SessaoNaoEncontradaError, TempoLimiteChatError, tokenizar,
+    SessaoNaoEncontradaError, TempoLimiteChatError, tem_referencia, tokenizar,
 )
 
 @pytest.fixture(autouse=True)
@@ -70,6 +70,34 @@ def test_pergunta_curta_usa_pergunta_anterior_na_recuperacao():
     s = srv.responder("Quais projetos de educação existem?")["sessao_id"]
     r = srv.responder("E em SP?", sessao_id=s)
     assert r["fontes"][0]["id"] == "projeto-aaa"
+
+
+def test_tem_referencia_detecta_pronomes_do_turno_anterior():
+    assert tem_referencia("Algum deles fica em São Paulo?") and tem_referencia("Fale mais sobre esse projeto")
+    assert not tem_referencia("Quais projetos de educação existem em São Paulo?")
+
+
+@pytest.mark.parametrize("citacao", ["[projeto-aaa]", "【projeto-aaa】", "[projeto\u2011aaa]"])
+def test_ids_citados_na_ultima_resposta(citacao):
+    m = MemoriaConversacional()
+    m.adicionar("pergunta", f"Veja a Escola {citacao} e a Horta [projeto-bbb] e de novo {citacao}.")
+    assert m.ids_citados_na_ultima_resposta() == ["projeto-aaa", "projeto-bbb"]
+
+
+def test_pergunta_com_referencia_herda_busca_e_inclui_projetos_citados():
+    http = HttpFalso(RespostaFalsa(texto="Veja [projeto-aaa]."), RespostaFalsa())
+    srv = novo(http)
+    r1 = srv.responder("Quais projetos de educação existem?")
+    r2 = srv.responder("Algum deles fica em Curitiba, no Paraná, perto de mim?", sessao_id=r1["sessao_id"])
+    assert r2["fontes"][0]["id"] == "projeto-aaa"  # citado antes, mesmo sem coincidir com a busca
+    assert "Escola de Robótica" in http.chamadas[-1]["json"]["messages"][-1]["content"]
+
+
+def test_pergunta_sem_referencia_nao_injeta_projetos_anteriores():
+    srv = novo(HttpFalso(RespostaFalsa(texto="Veja [projeto-aaa]."), RespostaFalsa()))
+    r1 = srv.responder("Quais projetos de educação existem?")
+    r2 = srv.responder("Quais projetos de hortas e meio ambiente existem?", sessao_id=r1["sessao_id"])
+    assert r2["fontes"][0]["id"] == "projeto-bbb"
 
 
 def test_sessoes_sao_independentes():
